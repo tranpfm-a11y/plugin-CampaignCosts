@@ -1,7 +1,7 @@
 {
     "name": "CampaignCosts",
     "description": "Beta: Import ad costs from Google Ads, Microsoft Advertising (Bing Ads) or CSV and see ROAS, CPA and CPC next to Matomo campaigns.",
-    "version": "6.0.1",
+    "version": "6.0.2",
     "license": "GPL v3+",
     "homepage": "https://github.com/tranpfm-a11y/plugin-CampaignCosts#readme",
     "authors": [

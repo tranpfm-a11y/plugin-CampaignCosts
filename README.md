@@ -8,10 +8,10 @@ CampaignCosts adds advertising spend to Matomo’s Acquisition reports. Import d
 
 ## Setup
 
-1. Install the ZIP in Matomo and activate **CampaignCosts**. The plugin requires PHP 8.1 or later and was tested with Matomo 5.14 and 6.0.
-2. Create a dedicated Matomo user with **Write** access only to the destination website. Generate a personal authentication token for that user.
-3. Copy the appropriate file from `scripts/` into the advertising account’s script editor. Set `MATOMO_URL` to the HTTPS installation directory, `ID_SITE` to the numeric website ID and `TOKEN_AUTH` to the token. Users who can view scripts in the advertising account can read this token. Schedule one run per day. Each run sends daily totals for the preceding 30 completed days. The Google Ads script reads all campaign types. The Microsoft Advertising script reads the campaign, Shopping and Performance Max selectors.
-4. For CSV imports, open **Administration → Measurables → Campaign costs** on the destination website. Choose a UTF-8 file of up to 5 MiB, review the accepted and rejected records, then import the valid records. The same page lists imported date ranges and lets you delete them.
+1. Install the ZIP in Matomo and activate **CampaignCosts**. Use a tag that starts with `6.` for Matomo 6 and a tag that starts with `5.` for Matomo 5. Uploading a ZIP requires Super User access and `enable_plugin_upload = 1` in `config/config.ini.php`; set it back to `0` afterwards. The plugin requires PHP 8.1 or later and was tested with Matomo 5.14 and 6.0.
+2. Create a dedicated Matomo user with **Write** access only to the destination website. Generate a personal authentication token for that user. By default Matomo lets new tokens expire after 180 days, so replace the token in the script before that date.
+3. Copy the appropriate file from `scripts/` into the advertising account’s script editor. Set `MATOMO_URL` to the HTTPS installation directory, `ID_SITE` to the numeric website ID and `TOKEN_AUTH` to the token. Users who can view scripts in the advertising account can read this token. Schedule one run per day. Each run sends daily totals for the preceding 30 completed days. The preview already sends costs to Matomo. Both scripts read all rows before they send anything, so a run that fails while reading sends nothing. The Google Ads script reads all campaign types. The Microsoft Advertising script reads the campaign, Shopping and Performance Max selectors.
+4. For CSV imports, open **Administration → Websites → Campaign costs** on the destination website (users without an Admin role see the section as **Measurables**). Choose a UTF-8 file of up to 5 MiB, review the accepted and rejected records, then import the valid records. The same page lists imported date ranges and lets you delete them.
 5. Open **Acquisition → Campaign costs**, select a period or add the widget to a dashboard. Users need View access to read the report.
 
 CSV accepts comma, semicolon and tab delimiters, ISO dates and German dates such as `30.11.2026` or `1.12.2026`. Include all eight headers in German or English. Quote delimiters in names and double embedded quotation marks. Leave unknown clicks and impressions empty. A German `Datum` header makes `1.234` mean one thousand two hundred and thirty-four. With an English `date` header it means 1.234. A decimal comma is accepted in either format.
@@ -45,7 +45,7 @@ Use `day`, `week`, `month` or `year` with an ISO date, `today` or `yesterday`. U
 
 **What happens when I import the same day again?** A record with the same website, day, platform, campaign ID and campaign name replaces the previous record, including its currency and source. An omitted record keeps its previous value. To correct a changed key, remove the affected platform/date range and reimport its complete data.
 
-**How does matching work?** Tag visits with `utm_campaign` or `mtm_campaign`. The core report matches trimmed names case-insensitively. With Marketing Campaigns Reporting, use `utm_id` or `mtm_cid` to match by campaign ID. Keep campaign IDs as strings. Give campaigns distinct names when matching by name. Ambiguous and unmatched entries remain visible.
+**How does matching work?** Tag visits with `utm_campaign` or `mtm_campaign`; the value must equal the campaign name in the ad account. The core report matches trimmed names case-insensitively. With Marketing Campaigns Reporting, also send the campaign ID in `utm_id` or `mtm_cid` (`mtm_cid={campaignid}` in Google Ads, `mtm_cid={CampaignId}` in Microsoft Advertising (Bing Ads)) to match by campaign ID, and check with a test click that it reaches the landing page. Do not put `{campaignid}` into `mtm_campaign`: Matomo then shows the ID as the campaign name, and without Marketing Campaigns Reporting no costs match. Keep campaign IDs as strings. Give campaigns distinct names when matching by name. Ambiguous and unmatched entries remain visible.
 
 **Which conversions count?** For an ecommerce website the report uses orders and order revenue. For other websites it uses goal conversions and goal revenue. These figures come from Matomo’s campaign archives. ROAS is revenue divided by spend. A ROAS of 2 means two units of revenue per unit spent.
 
@@ -59,4 +59,4 @@ Nam Tran, Google Ads and tracking, Munich: [nam-tran.de](https://nam-tran.de/). 
 
 ## Changelog
 
-**0.1.0** adds the import API, CSV preview, advertising account scripts and live acquisition report.
+See [CHANGELOG.md](CHANGELOG.md).

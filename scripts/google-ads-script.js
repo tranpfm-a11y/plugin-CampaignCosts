@@ -11,29 +11,20 @@ function main() {
     var query = 'SELECT segments.date, campaign.id, campaign.name, customer.currency_code, ' +
         'metrics.cost_micros, metrics.clicks, metrics.impressions FROM campaign ' +
         'WHERE segments.date DURING LAST_30_DAYS';
+    // Read and check all rows before the first request: an error while reading sends nothing to Matomo.
     var report = AdsApp.search(query);
-    var batch = [];
-    var sent = 0;
+    var rows = [];
     while (report.hasNext()) {
         var row = report.next();
         var metrics = row.metrics || {};
-        batch.push({
+        rows.push({
             date: row.segments.date, platform: 'google_ads',
             campaignId: String(row.campaign.id), campaignName: row.campaign.name,
             cost: costFromMicros(metrics.costMicros), currency: row.customer.currencyCode,
             clicks: count(metrics.clicks), impressions: count(metrics.impressions)
         });
-        if (batch.length === 250) {
-            sendBatch(batch);
-            sent += batch.length;
-            batch = [];
-        }
     }
-    if (batch.length) {
-        sendBatch(batch);
-        sent += batch.length;
-    }
-    Logger.log('CampaignCosts: ' + sent + ' daily campaign rows sent to Matomo.');
+    sendRows(rows);
 }
 
 function count(value) {
@@ -58,6 +49,15 @@ function checkSettings() {
         !/^[1-9]\d*$/.test(String(ID_SITE)) || !TOKEN_AUTH || TOKEN_AUTH === 'REPLACE_WITH_WRITE_TOKEN') {
         throw new Error('Set MATOMO_URL (HTTPS installation directory), ID_SITE and TOKEN_AUTH.');
     }
+}
+
+function sendRows(rows) {
+    // Batches of 250 rows. If a later batch fails, the batches before it stay in Matomo. That is harmless:
+    // every run sends the last 30 completed days again and replaces the rows already stored.
+    for (var start = 0; start < rows.length; start += 250) {
+        sendBatch(rows.slice(start, start + 250));
+    }
+    Logger.log('CampaignCosts: ' + rows.length + ' daily campaign rows sent to Matomo.');
 }
 
 function sendBatch(rows) {
