@@ -51,7 +51,7 @@ Use `day`, `week`, `month` or `year` with an ISO date, `today` or `yesterday`. U
 
 **Why are some cells empty?** Missing counterparts, unknown clicks and zero denominators leave the corresponding metrics empty. Costs stay in the imported currency and revenue stays in the website currency. ROAS and the cost-to-revenue percentage require matching currencies.
 
-Documentation and German guide: https://nam-tran.de/
+Full documentation: [docs/index.md](docs/index.md). FAQ: [docs/faq.md](docs/faq.md). German guide: [docs/anleitung-de.md](docs/anleitung-de.md).
 
 ## Changelog
 
