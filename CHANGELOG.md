@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.0.1 (beta)
+
+- Step-by-step documentation, FAQ and German guide in docs/. Homepage points to the repository. No code changes.
+
 ## 5.0.0 / 6.0.0 (beta)
 
 - First public beta, same code as 0.1.0. 5.0.0 is for Matomo 5, 6.0.0 for Matomo 6.
