@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.0.2 (beta)
+
+- Microsoft script no longer sends before all campaigns are read. If a run stops at a script limit, nothing is sent to Matomo.
+- Google Ads script also reads all rows before it sends the first batch.
+- Documentation corrections: Matomo Cloud, download per Matomo version, upload as Super User, German menu names, token expiry, preview already sends costs, 30-day correction window, matching with `mtm_cid`, more troubleshooting entries.
+
 ## 5.0.1 (beta)
 
 - Step-by-step documentation, FAQ and German guide in docs/. Homepage points to the repository. No code changes.

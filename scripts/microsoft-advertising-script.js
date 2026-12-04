@@ -10,8 +10,8 @@ function main() {
     var account = AdsApp.currentAccount();
     var currency = account.getCurrencyCode();
     var days = reportingDays(account.getTimeZone(), new Date());
-    var batch = [];
-    var sent = 0;
+    // Read all days before the first request: if an iterator stops at a script limit, nothing reaches Matomo.
+    var rows = [];
     for (var i = 0; i < days.length; i++) {
         var day = days[i];
         var compact = day.replace(/-/g, '');
@@ -31,30 +31,22 @@ function main() {
                 var stats = campaign.getStats();
                 var cost = Number(stats.getCost());
                 if (!isFinite(cost) || cost < 0) {
-                    throw new Error('Invalid cost for ' + day + ', campaign ' + id);
+                    throw new Error('Invalid cost for ' + day + ', campaign ' + id + '. Nothing was sent to Matomo.');
                 }
-                batch.push({
+                rows.push({
                     date: day, platform: 'microsoft_ads', campaignId: id,
                     campaignName: campaign.getName(), cost: cost.toFixed(4), currency: currency,
                     clicks: String(stats.getClicks()), impressions: String(stats.getImpressions())
                 });
-                if (batch.length === 250) {
-                    sendBatch(batch);
-                    sent += batch.length;
-                    batch = [];
-                }
             }
             if (read !== total) {
                 // Iterators stop silently at the script entity limits. Do not import incomplete days.
-                throw new Error('Read ' + read + ' of ' + total + ' campaigns for ' + day + '. Stopped at a script limit.');
+                throw new Error('Read ' + read + ' of ' + total + ' campaigns for ' + day +
+                    '. Stopped at a script limit. Nothing was sent to Matomo.');
             }
         }
     }
-    if (batch.length) {
-        sendBatch(batch);
-        sent += batch.length;
-    }
-    Logger.log('CampaignCosts: ' + sent + ' daily campaign rows sent to Matomo.');
+    sendRows(rows);
 }
 
 // PRÜFEN: Checked against the Microsoft Advertising scripts reference, not yet run in an account.
@@ -98,6 +90,15 @@ function checkSettings() {
         !/^[1-9]\d*$/.test(String(ID_SITE)) || !TOKEN_AUTH || TOKEN_AUTH === 'REPLACE_WITH_WRITE_TOKEN') {
         throw new Error('Set MATOMO_URL (HTTPS installation directory), ID_SITE and TOKEN_AUTH.');
     }
+}
+
+function sendRows(rows) {
+    // Batches of 250 rows. If a later batch fails, the batches before it stay in Matomo. That is harmless:
+    // every run sends the last 30 completed days again and replaces the rows already stored.
+    for (var start = 0; start < rows.length; start += 250) {
+        sendBatch(rows.slice(start, start + 250));
+    }
+    Logger.log('CampaignCosts: ' + rows.length + ' daily campaign rows sent to Matomo.');
 }
 
 function sendBatch(rows) {
