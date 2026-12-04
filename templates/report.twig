@@ -1,0 +1,31 @@
+{% autoescape 'html' %}
+<p>{{ 'CampaignCosts_TrackingHint'|translate }}</p>
+{% if report.foreignCurrencies %}
+    <p role="status">{{ 'CampaignCosts_Foreign'|translate(report.foreignCurrencies|join(', '), report.siteCurrency) }}</p>
+{% endif %}
+<div class="dataTableWrapper" style="overflow-x:auto">
+<table class="dataTable" data-campaign-costs="report">
+    <thead><tr>
+        {% for key in ['Status','Platform','CampaignId','CampaignName','Cost','Clicks','Cpc','Visits','Conversions','Revenue','Roas','Kur','Cpa'] %}
+            <th scope="col">{{ ('CampaignCosts_' ~ key)|translate }}{% if key == 'Revenue' %} ({{ report.siteCurrency }}){% endif %}</th>
+        {% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for row in report.rows %}
+        <tr><td>{{ ('CampaignCosts_' ~ row.status)|translate }}{% if row.match == 'ambiguous' %} ({{ 'CampaignCosts_Ambiguous'|translate }}){% endif %}</td>
+            <td>{{ row.platform }}</td><td>{{ row.campaignId }}</td><td>{{ row.campaignName }}</td>
+            <td>{% if row.cost is not null %}{{ row.cost|number(2, 2) }} {{ row.currency }}{% endif %}</td>
+            <td>{% if row.clicks is not null %}{{ row.clicks|number }}{% endif %}</td>
+            <td>{% if row.cpc is not null %}{{ row.cpc|number(2, 2) }} {{ row.currency }}{% endif %}</td>
+            <td>{% if row.visits is not null %}{{ row.visits|number }}{% endif %}</td>
+            <td>{% if row.conversions is not null %}{{ row.conversions|number }}{% endif %}</td>
+            <td>{% if row.revenue is not null %}{{ row.revenue|number(2, 2) }}{% endif %}</td>
+            <td>{% if row.roas is not null %}{{ row.roas|number(2, 2) }}{% endif %}</td>
+            <td>{% if row.kur is not null %}{{ row.kur|number(1, 1) }} %{% endif %}</td>
+            <td>{% if row.cpa is not null %}{{ row.cpa|number(2, 2) }} {{ row.currency }}{% endif %}</td>
+        </tr>
+    {% else %}<tr><td colspan="13">{{ 'CampaignCosts_NoData'|translate }}</td></tr>{% endfor %}
+    </tbody>
+</table>
+</div>
+{% endautoescape %}

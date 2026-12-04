@@ -1,0 +1,69 @@
+{% extends 'admin.twig' %}
+
+{% block content %}
+{% autoescape 'html' %}
+{% set base = 'index.php?module=CampaignCosts&idSite=' ~ idSite ~ '&action=' %}
+<h2>{{ 'CampaignCosts_Title'|translate }}</h2>
+<p>{{ 'CampaignCosts_Site'|translate(idSite) }}</p>
+{% if message %}<div class="alert alert-success" role="status" id="importResult">{{ message }}</div>{% endif %}
+{% if error %}<div class="alert alert-danger" role="alert" id="importError">{{ error }}</div>{% endif %}
+
+<h3>{{ 'CampaignCosts_Upload'|translate }}</h3>
+<p>{{ 'CampaignCosts_CsvHelp'|translate }}</p>
+<p><code>Datum;Plattform;Kampagnen-ID;Kampagnenname;Kosten;Währung;Klicks;Impressionen</code></p>
+<p><code>date,platform,campaignId,campaignName,cost,currency,clicks,impressions</code></p>
+<p>{{ 'CampaignCosts_Platform'|translate }} · <code>google_ads, microsoft_ads, meta, linkedin, tiktok, other</code></p>
+<form action="{{ base }}preview" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="nonce" value="{{ nonce }}">
+    <label>{{ 'CampaignCosts_File'|translate }} <input required type="file" name="csv" accept=".csv,text/csv,text/tab-separated-values"></label>
+    <button class="btn" type="submit">{{ 'CampaignCosts_Preview'|translate }}</button>
+</form>
+
+{% if previewToken %}
+    <h3>{{ 'CampaignCosts_Preview'|translate }}</h3>
+    <p id="previewCounts">{{ 'CampaignCosts_Validation'|translate(valid, rejected) }}</p>
+    <table class="dataTable"><thead><tr>
+        {% for key in ['Record','Preview','Status'] %}<th>{{ ('CampaignCosts_' ~ key)|translate }}</th>{% endfor %}
+    </tr></thead><tbody>
+    {% for entry in preview %}
+        <tr><td>{{ entry.row }}</td><td>
+            {% if entry.data is defined %}
+                {{ entry.data.date }} · {{ entry.data.platform }} · {{ entry.data.campaignId }} · {{ entry.data.campaignName }}
+                · {{ entry.data.cost }} {{ entry.data.currency }} · {{ entry.data.clicks }} · {{ entry.data.impressions }}
+            {% else %}
+                {{ entry.sample }}
+            {% endif %}
+        </td><td>{{ entry.reason|default('CampaignCosts_Valid'|translate) }}</td></tr>
+    {% endfor %}
+    </tbody></table>
+    {% if page > 1 %}<a href="{{ base }}manage&amp;previewPage={{ page - 1 }}">{{ 'CampaignCosts_Previous'|translate }}</a>{% endif %}
+    {% if page < pages %}<a href="{{ base }}manage&amp;previewPage={{ page + 1 }}">{{ 'CampaignCosts_Next'|translate }}</a>{% endif %}
+    {% if valid %}
+    <form action="{{ base }}apply" method="post">
+        <input type="hidden" name="nonce" value="{{ nonce }}">
+        <input type="hidden" name="previewToken" value="{{ previewToken }}">
+        <button class="btn" type="submit">{{ 'CampaignCosts_Apply'|translate }}</button>
+    </form>
+    {% endif %}
+{% endif %}
+
+<h3>{{ 'CampaignCosts_Intervals'|translate }}</h3>
+<table class="dataTable"><thead><tr>
+    {% for key in ['Platform','From','To','Delete'] %}<th>{{ ('CampaignCosts_' ~ key)|translate }}</th>{% endfor %}
+</tr></thead><tbody>
+{% for item in intervals %}
+    <tr><td>{{ item.platform }}</td><td>{{ item.from }}</td><td>{{ item.to }}</td>
+        <td><form action="{{ base }}delete" method="post">
+            <input type="hidden" name="nonce" value="{{ nonce }}">
+            <input type="hidden" name="platform" value="{{ item.platform }}">
+            <input type="hidden" name="dateFrom" value="{{ item.from }}">
+            <input type="hidden" name="dateTo" value="{{ item.to }}">
+            <button type="submit" class="btn">{{ 'CampaignCosts_Delete'|translate }}</button>
+        </form></td></tr>
+{% else %}<tr><td colspan="4">{{ 'CampaignCosts_NoData'|translate }}</td></tr>{% endfor %}
+</tbody></table>
+<h3>{{ 'CampaignCosts_Scripts'|translate }}</h3>
+<ol>{% for key in ['Account','Token','Schedule'] %}<li>{{ ('CampaignCosts_' ~ key)|translate }}</li>{% endfor %}</ol>
+<p><code>scripts/google-ads-script.js</code> · <code>scripts/microsoft-advertising-script.js</code></p>
+{% endautoescape %}
+{% endblock %}

@@ -1,0 +1,86 @@
+// CampaignCosts for Matomo: daily campaign costs from one Google Ads account.
+// Paste into the account's script editor (Tools > Bulk actions > Scripts) and schedule it daily.
+// Sends only campaign totals per day (date, campaign ID and name, cost, currency, clicks, impressions).
+var MATOMO_URL = 'https://analytics.example.org/'; // Matomo installation directory, HTTPS
+var ID_SITE = 1;
+var TOKEN_AUTH = 'REPLACE_WITH_WRITE_TOKEN'; // token of a Matomo user with Write access to ID_SITE only
+
+function main() {
+    checkSettings();
+    // LAST_30_DAYS ends yesterday in the account time zone. Google omits rows whose metrics are all zero.
+    var query = 'SELECT segments.date, campaign.id, campaign.name, customer.currency_code, ' +
+        'metrics.cost_micros, metrics.clicks, metrics.impressions FROM campaign ' +
+        'WHERE segments.date DURING LAST_30_DAYS';
+    var report = AdsApp.search(query);
+    var batch = [];
+    var sent = 0;
+    while (report.hasNext()) {
+        var row = report.next();
+        var metrics = row.metrics || {};
+        batch.push({
+            date: row.segments.date, platform: 'google_ads',
+            campaignId: String(row.campaign.id), campaignName: row.campaign.name,
+            cost: costFromMicros(metrics.costMicros), currency: row.customer.currencyCode,
+            clicks: count(metrics.clicks), impressions: count(metrics.impressions)
+        });
+        if (batch.length === 250) {
+            sendBatch(batch);
+            sent += batch.length;
+            batch = [];
+        }
+    }
+    if (batch.length) {
+        sendBatch(batch);
+        sent += batch.length;
+    }
+    Logger.log('CampaignCosts: ' + sent + ' daily campaign rows sent to Matomo.');
+}
+
+function count(value) {
+    // A metric with value zero can be missing from a search row.
+    var text = value === undefined || value === null ? '0' : String(value);
+    if (!/^\d+$/.test(text)) throw new Error('Invalid count: ' + text);
+    return text;
+}
+
+function costFromMicros(value) {
+    // One million micros are one unit of the account currency. Round once to DECIMAL(14,4).
+    var micros = value === undefined || value === null ? '0' : String(value);
+    if (!/^\d{1,16}$/.test(micros)) throw new Error('Invalid cost_micros: ' + micros);
+    var units = Number(micros.slice(0, -2) || '0');
+    if (Number(micros.slice(-2)) >= 50) units += 1;
+    return Math.floor(units / 10000) + '.' + ('0000' + (units % 10000)).slice(-4);
+}
+
+// Kept in each file so it can be pasted directly into the account editor.
+function checkSettings() {
+    if (!/^https:\/\/[^/?#@\s]+(?:\/[^?#\s]*)?$/.test(MATOMO_URL) ||
+        !/^[1-9]\d*$/.test(String(ID_SITE)) || !TOKEN_AUTH || TOKEN_AUTH === 'REPLACE_WITH_WRITE_TOKEN') {
+        throw new Error('Set MATOMO_URL (HTTPS installation directory), ID_SITE and TOKEN_AUTH.');
+    }
+}
+
+function sendBatch(rows) {
+    // The token travels in the POST body, never in the URL.
+    var url = MATOMO_URL.replace(/\/+$/, '') + '/index.php?module=API&method=CampaignCosts.importCosts&format=json';
+    var response = UrlFetchApp.fetch(url, {
+        method: 'post', contentType: 'application/x-www-form-urlencoded',
+        payload: 'idSite=' + encodeURIComponent(ID_SITE) + '&token_auth=' + encodeURIComponent(TOKEN_AUTH) +
+            '&rows=' + encodeURIComponent(JSON.stringify(rows)),
+        followRedirects: false, muteHttpExceptions: true
+    });
+    var status = response.getResponseCode();
+    var body = response.getContentText();
+    var result = null;
+    try {
+        result = JSON.parse(body);
+    } catch (e) {
+        result = null;
+    }
+    if (status < 200 || status >= 300 || !result || result.result === 'error' || !Array.isArray(result.rejected) ||
+        result.rejected.length || Number(result.inserted) + Number(result.replaced) !== rows.length) {
+        Logger.log('CampaignCosts HTTP ' + status + ': ' + body.split(TOKEN_AUTH).join('[redacted]').slice(0, 2000));
+        throw new Error('CampaignCosts did not accept the complete batch (HTTP ' + status + '). See the log.');
+    }
+    Logger.log('CampaignCosts HTTP ' + status + ': ' + result.inserted + ' inserted, ' + result.replaced + ' replaced.');
+}
