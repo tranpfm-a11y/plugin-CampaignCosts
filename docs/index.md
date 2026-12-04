@@ -41,7 +41,7 @@ CampaignCosts brings advertising spend into Matomo. You get spend, clicks, CPC, 
 
 The script reads all campaign types and sends only campaign totals per day: date, campaign ID and name, cost, currency, clicks and impressions. No personal data. The token travels in the POST body, never in the URL, and is masked in the log.
 
-The script first reads all rows and only then sends them to Matomo, in batches of 250 rows. If reading fails, nothing is sent. If a later batch fails, the batches sent before it stay in Matomo. That does no harm: each run sends the previous 30 completed days again and replaces the records already stored. Fix the cause shown in the log and run the script again.
+The script first reads all rows and only then sends them to Matomo, in batches of 250 rows. If reading fails, nothing is sent. If a later batch fails, the batches sent before it stay in Matomo, so single days can be incomplete until the next complete run. Each run sends the previous 30 completed days again and replaces the records already stored. Fix the cause shown in the log and run the script again.
 
 ## Step 3b: Send costs from Microsoft Advertising (Bing Ads)
 
@@ -110,7 +110,7 @@ Rows without a counterpart stay visible as "Costs without a matching Matomo camp
 | Campaign appears twice (with and without costs) | Names differ between the ad platform and `utm_campaign`. Align the names or use campaign IDs (see Matching). |
 | Campaign appears as a number without costs | The ad URL puts the campaign ID into the name (`mtm_campaign={campaignid}`). Put the campaign name there, or use Marketing Campaigns Reporting with `mtm_cid` (see Matching). |
 | Campaign "(UTM parameter discarded)" without costs | Your Matomo discards campaign parameters of visits without consent (hybrid tracking with the CNIL exemption). These visits count without a campaign name. ROAS and CPA per campaign then only cover visits with consent. |
-| Row "Others" without costs | Matomo stores at most 1,000 campaigns per period, the rest goes into this summary row. It cannot be matched. |
+| Row "Others" without costs | By default Matomo stores at most 1,000 campaigns per period, the rest goes into this summary row. It cannot be matched. |
 | Costs are shifted by one day | The ad account and the Matomo website use different time zones. Use the same time zone in both. |
 | Numbers for today are missing | The scripts only send completed days. |
 

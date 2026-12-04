@@ -52,8 +52,8 @@ function checkSettings() {
 }
 
 function sendRows(rows) {
-    // Batches of 250 rows. If a later batch fails, the batches before it stay in Matomo. That is harmless:
-    // every run sends the last 30 completed days again and replaces the rows already stored.
+    // Batches of 250 rows. If a later batch fails, the batches before it stay in Matomo and single days can be
+    // incomplete until the next run, which sends the last 30 completed days again and replaces the stored rows.
     for (var start = 0; start < rows.length; start += 250) {
         sendBatch(rows.slice(start, start + 250));
     }

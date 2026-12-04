@@ -36,7 +36,7 @@ CampaignCosts holt Werbekosten in Matomo. Du siehst Kosten, Klicks, CPC, CPA, RO
 
 Das Skript liest alle Kampagnentypen und sendet nur Kampagnensummen je Tag: Datum, Kampagnen-ID und -Name, Kosten, Währung, Klicks, Impressionen. Keine Personendaten. Das Token steht nur im Inhalt der Anfrage, nie in der URL, und ist im Log geschwärzt.
 
-Das Skript liest zuerst alle Zeilen und sendet sie erst danach in Paketen zu je 250 Zeilen an Matomo. Scheitert das Lesen, wird nichts gesendet. Scheitert ein späteres Paket, bleiben die vorher gesendeten Pakete in Matomo. Das schadet nicht: Jeder Lauf sendet die letzten 30 abgeschlossenen Tage erneut und ersetzt die schon gespeicherten Datensätze. Behebe die Ursache aus dem Log und starte das Skript noch einmal.
+Das Skript liest zuerst alle Zeilen und sendet sie erst danach in Paketen zu je 250 Zeilen an Matomo. Scheitert das Lesen, wird nichts gesendet. Scheitert ein späteres Paket, bleiben die vorher gesendeten Pakete in Matomo. Bis zum nächsten vollständigen Lauf können einzelne Tage dann unvollständig sein. Jeder Lauf sendet die letzten 30 abgeschlossenen Tage erneut und ersetzt die schon gespeicherten Datensätze. Behebe die Ursache aus dem Log und starte das Skript noch einmal.
 
 ## Schritt 3b: Kosten aus Microsoft Advertising (Bing Ads) senden
 
@@ -93,7 +93,7 @@ Einträge ohne Gegenstück bleiben sichtbar: "Kosten ohne passende Matomo-Kampag
 | Kampagne erscheint doppelt (mit und ohne Kosten) | Namen in Werbekonto und `utm_campaign` weichen ab. Gleiche die Namen an oder nutze IDs (siehe "Zuordnung"). |
 | Kampagne erscheint als Zahl ohne Kosten | In der Ziel-URL steht die Kampagnen-ID als Name (`mtm_campaign={campaignid}`). Setze dort den Kampagnennamen ein oder nutze Marketing Campaigns Reporting mit `mtm_cid` (siehe "Zuordnung"). |
 | Kampagne "(UTM parameter discarded)" ohne Kosten | Dein Matomo verwirft Kampagnenparameter bei Besuchen ohne Einwilligung (Hybrid-Tracking mit CNIL-Ausnahme). Diese Besuche zählen ohne Kampagnennamen. ROAS und CPA je Kampagne beziehen sich dann nur auf Besuche mit Einwilligung. |
-| Zeile "Andere" ohne Kosten | Matomo speichert je Zeitraum höchstens 1.000 Kampagnen, der Rest landet in dieser Sammelzeile. Sie lässt sich nicht zuordnen. |
+| Zeile "Andere" ohne Kosten | Matomo speichert je Zeitraum standardmäßig höchstens 1.000 Kampagnen, der Rest landet in dieser Sammelzeile. Sie lässt sich nicht zuordnen. |
 | Kosten liegen einen Tag versetzt | Werbekonto und Matomo-Website nutzen verschiedene Zeitzonen. Gleiche die Zeitzonen an. |
 | Heute fehlt | Die Skripte senden nur abgeschlossene Tage. |
 
