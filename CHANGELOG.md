@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.0.3 (beta)
+
+- Added a contact e-mail address to the plugin metadata.
+
 ## 6.0.2 (beta)
 
 - Microsoft script no longer sends before all campaigns are read. If a run stops at a script limit, nothing is sent to Matomo.
