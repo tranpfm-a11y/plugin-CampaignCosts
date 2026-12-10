@@ -58,6 +58,7 @@ Full documentation: [docs/index.md](docs/index.md). FAQ: [docs/faq.md](docs/faq.
 Nam Tran, freelance Google Ads and tracking consultant in Munich, Germany.
 
 - Website: [nam-tran.de](https://nam-tran.de/)
+- LinkedIn: [Nam Tran](https://www.linkedin.com/in/namtranmuenchen/)
 - Matomo setup, campaign tracking and audits (in German): [Matomo consulting](https://nam-tran.de/matomo-experte/)
 - Questions about the plugin: [GitHub issues](https://github.com/tranpfm-a11y/plugin-CampaignCosts/issues)
 
