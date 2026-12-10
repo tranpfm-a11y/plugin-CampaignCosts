@@ -53,9 +53,13 @@ Use `day`, `week`, `month` or `year` with an ISO date, `today` or `yesterday`. U
 
 Full documentation: [docs/index.md](docs/index.md). FAQ: [docs/faq.md](docs/faq.md). German guide: [docs/anleitung-de.md](docs/anleitung-de.md).
 
-## Author and support
+## Author
 
-Nam Tran, Google Ads and tracking, Munich: [nam-tran.de](https://nam-tran.de/). Help with Matomo setup, campaign tracking or the cost import (in German): [Matomo consulting](https://nam-tran.de/matomo-experte/). Bugs and questions about the plugin: [GitHub issues](https://github.com/tranpfm-a11y/plugin-CampaignCosts/issues).
+Nam Tran, freelance Google Ads and tracking consultant in Munich, Germany.
+
+- Website: [nam-tran.de](https://nam-tran.de/)
+- Matomo setup, campaign tracking and audits (in German): [Matomo consulting](https://nam-tran.de/matomo-experte/)
+- Questions about the plugin: [GitHub issues](https://github.com/tranpfm-a11y/plugin-CampaignCosts/issues)
 
 ## Changelog
 
