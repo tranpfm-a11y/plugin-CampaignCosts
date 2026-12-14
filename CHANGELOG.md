@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.0.4 (beta)
+
+- Plugin homepage now points to the German guide on nam-tran.de. No code changes.
+
 ## 6.0.3 (beta)
 
 - Added a contact e-mail address to the plugin metadata.
