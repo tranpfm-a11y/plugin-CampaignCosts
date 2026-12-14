@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.0.5 (beta)
+
+- Plugin homepage now points to https://nam-tran.de/matomo-experte/. No code changes.
+
 ## 6.0.4 (beta)
 
 - Plugin homepage now points to the German guide on nam-tran.de. No code changes.
