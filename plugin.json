@@ -1,9 +1,9 @@
 {
     "name": "CampaignCosts",
     "description": "Beta: Import ad costs from Google Ads, Microsoft Advertising (Bing Ads) or CSV and see ROAS, CPA and CPC next to Matomo campaigns.",
-    "version": "5.0.4",
+    "version": "5.0.5",
     "license": "GPL v3+",
-    "homepage": "https://nam-tran.de/matomo-werbekosten/",
+    "homepage": "https://nam-tran.de/matomo-experte/",
     "authors": [
         {
             "name": "Nam Tran",
