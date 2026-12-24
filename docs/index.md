@@ -1,6 +1,6 @@
 # CampaignCosts documentation
 
-> **Beta.** The plugin was tested in Docker on Matomo 5.14 and 6.0 (26 end-to-end checks, PHPUnit). The Google Ads and Microsoft Advertising (Bing Ads) scripts have so far only been tested against simulated platform APIs. Please report problems as a [GitHub issue](https://github.com/tranpfm-a11y/plugin-CampaignCosts/issues).
+> **Beta.** The plugin was tested in Docker on Matomo 5.14 and 6.0 (40 end-to-end checks, PHPUnit). The Google Ads and Microsoft Advertising (Bing Ads) scripts have so far only been tested against simulated platform APIs. Please report problems as a [GitHub issue](https://github.com/tranpfm-a11y/plugin-CampaignCosts/issues).
 
 CampaignCosts brings advertising spend into Matomo. You get spend, clicks, CPC, CPA, ROAS and cost as a share of revenue next to the visits, conversions and revenue Matomo already measures for each campaign.
 

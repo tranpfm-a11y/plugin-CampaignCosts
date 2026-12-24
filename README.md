@@ -2,7 +2,7 @@
 
 ## Description
 
-> **Beta.** Tested in Docker on Matomo 5.14 and 6.0 (26 end-to-end checks, PHPUnit). The Google Ads and Microsoft Advertising (Bing Ads) scripts have so far only been tested against simulated platform APIs, not in live ad accounts. Please report problems as a GitHub issue.
+> **Beta.** Tested in Docker on Matomo 5.14 and 6.0 (40 end-to-end checks, PHPUnit). The Google Ads and Microsoft Advertising (Bing Ads) scripts have so far only been tested against simulated platform APIs, not in live ad accounts. Please report problems as a GitHub issue.
 
 CampaignCosts adds advertising spend to Matomo’s Acquisition reports. Import daily campaign totals from Google Ads or Microsoft Advertising with an account script, or upload a CSV from another platform. The report shows spend, clicks, visits, conversions, revenue, CPC, CPA, ROAS and cost as a percentage of revenue. The plugin makes no outbound requests and collects no visitor identifiers.
 
