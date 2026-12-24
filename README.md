@@ -31,7 +31,7 @@ Use the Matomo API at `index.php?module=API&method=CampaignCosts.importCosts&for
 [{"date":"2026-11-30","platform":"google_ads","campaignId":"007","campaignName":"Winter","cost":40.50,"currency":"EUR","clicks":25,"impressions":1000}]
 ```
 
-Dates use the website calendar. Send non-negative amounts with up to four decimal places, an uppercase three-letter currency and integer counts. Strings preserve large integer values and leading zeros in IDs. The response includes `inserted`, `replaced`, `rejectedCount` and `rejected`. Each rejection identifies the one-based input row and gives a reason. A malformed array or an oversized batch fails before any write.
+Dates use the website calendar. Send non-negative amounts with up to four decimal places, an uppercase three-letter currency and integer counts. Send all names of one campaign ID and day in the same request. Strings preserve large integer values and leading zeros in IDs. The response includes `inserted`, `replaced`, `rejectedCount` and `rejected`. Each rejection identifies the one-based input row and gives a reason. A malformed array or an oversized batch fails before any write.
 
 | API method | Parameters | Access |
 | --- | --- | --- |
@@ -43,7 +43,9 @@ Use `day`, `week`, `month` or `year` with an ISO date, `today` or `yesterday`. U
 
 ## FAQ
 
-**What happens when I import the same day again?** A record with the same website, day, platform, campaign ID and campaign name replaces the previous record, including its currency and source. An omitted record keeps its previous value. To correct a changed key, remove the affected platform/date range and reimport its complete data.
+**What happens when I import the same day again?** A record with the same website, day, platform, campaign ID and campaign name replaces the previous record, including its currency and source. A record with a campaign ID also replaces the records of that ID and day stored under other names, so a renamed campaign is not counted twice. Two names for the same ID and day are kept only if one import contains both. Platform `other`, records without a campaign ID and imports with rejected rows keep every name (one more exception, for databases without `utf8mb4`, is described under "Renamed campaigns" in the documentation). A campaign or day that is missing from the import keeps its previous values. To correct any other changed key, remove the affected platform/date range and reimport its complete data.
+
+**I used an older version and renamed a campaign. What now?** Versions before 6.0.6 counted the days sent again after a rename twice. After the update, the next run of the account script that ends without an error corrects every campaign and day it sends (it reads the previous 30 days). Older days stay doubled until you import them again: see [Renamed campaigns](docs/index.md#renamed-campaigns).
 
 **How does matching work?** Tag visits with `utm_campaign` or `mtm_campaign`; the value must equal the campaign name in the ad account. The core report matches trimmed names case-insensitively. With Marketing Campaigns Reporting, also send the campaign ID in `utm_id` or `mtm_cid` (`mtm_cid={campaignid}` in Google Ads, `mtm_cid={CampaignId}` in Microsoft Advertising (Bing Ads)) to match by campaign ID, and check with a test click that it reaches the landing page. Do not put `{campaignid}` into `mtm_campaign`: Matomo then shows the ID as the campaign name, and without Marketing Campaigns Reporting no costs match. Keep campaign IDs as strings. Give campaigns distinct names when matching by name. Ambiguous and unmatched entries remain visible.
 

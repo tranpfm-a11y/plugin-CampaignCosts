@@ -14,7 +14,7 @@ CampaignCosts holt Werbekosten in Matomo. Du siehst Kosten, Klicks, CPC, CPA, RO
 
 ## Schritt 1: Plugin installieren
 
-1. Lade die Version für dein Matomo von GitHub herunter: Matomo 6 braucht einen Tag, der mit `6.` beginnt (zum Beispiel `6.0.2`), Matomo 5 einen Tag, der mit `5.` beginnt (zum Beispiel `5.0.2`). Nimm die ZIP des neuesten passenden Tags unter [Tags](https://github.com/tranpfm-a11y/plugin-CampaignCosts/tags) oder **Code → Download ZIP** im Zweig `6.x-dev` oder `5.x-dev`. Sobald Matomo CampaignCosts im Marketplace freigeschaltet hat, kannst du es auch unter **Administration → Plattform → Marketplace** installieren.
+1. Installiere **Campaign Costs** in Matomo unter **Administration → Plattform → Marketplace** ([Seite im Marketplace](https://plugins.matomo.org/CampaignCosts)) und mach bei Punkt 3 weiter. Oder lade die Version für dein Matomo von GitHub herunter: Matomo 6 braucht einen Tag, der mit `6.` beginnt (zum Beispiel `6.0.2`), Matomo 5 einen Tag, der mit `5.` beginnt (zum Beispiel `5.0.2`). Nimm die ZIP des neuesten passenden Tags unter [Tags](https://github.com/tranpfm-a11y/plugin-CampaignCosts/tags) oder **Code → Download ZIP** im Zweig `6.x-dev` oder `5.x-dev`.
 2. Öffne als Hauptadministrator (Super User) **Administration → Plugins → Plugins verwalten** und klicke in der Einleitung auf **ein Plugin im .zip-Format hochladen**. Wähle die ZIP, bestätige dein Passwort und klicke auf **ZIP-Datei hochladen**. Das Hochladen klappt nur, wenn in `config/config.ini.php` im Abschnitt `[General]` `enable_plugin_upload = 1` steht. Laut Matomo kann dann jeder, der Hauptadministrator-Zugang erlangt, über ein Plugin eigenen PHP-Code ausführen. Stell den Wert nach der Installation wieder auf `0`. Installierst du von Hand, entpacke die ZIP und kopiere den Ordner nach `plugins/CampaignCosts` (der Ordner muss `CampaignCosts` heißen).
 3. Aktiviere **CampaignCosts**. Das Plugin legt eine Datenbanktabelle an und baut keine Verbindungen nach außen auf.
 
@@ -32,7 +32,7 @@ CampaignCosts holt Werbekosten in Matomo. Du siehst Kosten, Klicks, CPC, CPA, RO
 2. Füge den Inhalt von [`scripts/google-ads-script.js`](https://github.com/tranpfm-a11y/plugin-CampaignCosts/blob/6.x-dev/scripts/google-ads-script.js) ein.
 3. Setze oben drei Werte: `MATOMO_URL` (Matomo-Verzeichnis, HTTPS), `ID_SITE` (Website-ID in Matomo), `TOKEN_AUTH` (Token aus Schritt 2).
 4. Klicke auf **Autorisieren** und wähle im Einwilligungsfenster von Google alle Kästchen aus, sonst bricht das Skript laut Google mit Fehlern ab. Klicke dann auf **Vorschau**. Schon die Vorschau überträgt die Kosten an Matomo: Google hält in der Vorschau nur Änderungen am Werbekonto zurück, und das Skript prüft den Vorschaumodus nicht. Ein späterer Lauf ersetzt dieselben Tage. Im Log steht, wie viele Datensätze Matomo neu angelegt oder ersetzt hat. Weist Matomo Datensätze ab, bricht das Skript ab und das Log nennt den Grund.
-5. Passt die Vorschau, plane das Skript **täglich**. Jeder Lauf sendet die Tagessummen der letzten 30 abgeschlossenen Tage. Ändert die Plattform Werte innerhalb dieser 30 Tage, übernimmt sie der nächste Lauf.
+5. Passt die Vorschau, plane das Skript **täglich**. Jeder Lauf sendet die Tagessummen der letzten 30 abgeschlossenen Tage. Ändert die Plattform Werte innerhalb dieser 30 Tage, übernimmt sie der nächste Lauf, der ohne Fehler endet. Das gilt auch für einen neuen Kampagnennamen.
 
 Das Skript liest alle Kampagnentypen und sendet nur Kampagnensummen je Tag: Datum, Kampagnen-ID und -Name, Kosten, Währung, Klicks, Impressionen. Keine Personendaten. Das Token steht nur im Inhalt der Anfrage, nie in der URL, und ist im Log geschwärzt.
 
@@ -79,6 +79,54 @@ Einträge ohne Gegenstück bleiben sichtbar: "Kosten ohne passende Matomo-Kampag
 - Ohne weitere Plugins ordnet CampaignCosts nach Kampagnennamen zu (ohne Leerzeichen am Rand, Groß- und Kleinschreibung egal). Der Wert in `utm_campaign` oder `mtm_campaign` muss dem Kampagnennamen im Werbekonto entsprechen. In Microsoft Advertising (Bing Ads) liefern `{Campaign}` oder das UTM-Auto-Tagging den Namen. Für Google Ads nennt Google keinen Platzhalter für den Kampagnennamen, dort trägst du den Namen je Kampagne ein. Gib Kampagnen eindeutige Namen.
 - Mit Matomos Plugin **Marketing Campaigns Reporting** gibst du zusätzlich die Kampagnen-ID in `mtm_cid` oder `utm_id` mit: in Google Ads `mtm_cid={campaignid}`, in Microsoft Advertising (Bing Ads) `mtm_cid={CampaignId}`, einmal auf Kontoebene. Prüfe danach mit einem Testklick, ob die ID auf der Zielseite ankommt. Dann klappt die Zuordnung über die ID, auch nach einer Umbenennung.
 - Achtung: Matomos eigenes Google-Ads-Beispiel setzt `{campaignid}` in `mtm_campaign`. Dann steht in Matomo die ID als Kampagnenname. Ohne Marketing Campaigns Reporting findet CampaignCosts dafür keine passende Kampagne.
+- Wie du Google-Ads-Kampagnen für Matomo auszeichnest, steht Schritt für Schritt in [dieser Anleitung](https://nam-tran.de/artikel/matomo-google-ads/#wie-machst-du-google-ads-kampagnen-in-matomo-sichtbar).
+
+## Umbenannte Kampagnen
+
+Ein Import mit Kampagnen-ID ersetzt alles, was für dieselbe Website, denselben Tag, dieselbe Plattform und dieselbe ID gespeichert ist, auch unter einem älteren Kampagnennamen. Nach einer Umbenennung speichert der nächste Lauf des Kontoskripts die gesendeten Kampagnen und Tage deshalb unter dem Namen, den die Werbeplattform dann meldet.
+
+- Ohne Marketing Campaigns Reporting ordnet CampaignCosts nur nach Namen zu. Stehen alle Kosten im gewählten Zeitraum unter dem neuen Namen, passen Besuche mit dem alten Wert in `utm_campaign` nicht mehr dazu und erscheinen als Kampagne ohne Kosten (reine Groß- und Kleinschreibung spielt keine Rolle). Mit der Zuordnung über die ID passiert das nicht, sofern die Besuche die ID tragen und die ID nur zu einer Plattform und einer Währung gehört.
+- Enthält ein Import mehrere Namen für dieselbe ID und denselben Tag, bleiben alle erhalten und werden im Kampagnenbericht addiert, getrennt nach Währung. Schick sie in einer Datei oder einer API-Anfrage, denn ein späterer Import mit nur einem Teil dieser Namen entfernt die anderen.
+- Enthält ein Import abgelehnte Zeilen, entfernt er keine alten Namen, denn eine abgelehnte Zeile könnte einer von mehreren Namen sein. Berichtige die Zeilen und importiere die Daten noch einmal.
+- Bei der Plattform `other` und bei Zeilen ohne Kampagnen-ID bleibt jeder Name erhalten, weil dort keine verlässliche ID die Kampagne bestimmt. Nach einer Umbenennung bleiben beide Namen stehen, bis du den alten löschst (siehe unten). Dasselbe gilt für IDs mit dem Zeichen `�`, das Matomo-Datenbanken ohne `utf8mb4` anstelle eines Emojis speichern. Enthält ein Import denselben Namen mit `�` zweimal für eine ID und einen Tag, wurden vermutlich zwei Namen zu einem verkürzt. Dann bleiben die alten Namen dieses Tages stehen. Benenne die Kampagnen um oder berichtige die Datei und importiere noch einmal.
+
+### Doppelt gezählte Tage aus Versionen vor 6.0.6 bereinigen
+
+Bis 6.0.5 gehörte der Kampagnenname zum Schlüssel eines Datensatzes. Nach einer Umbenennung standen erneut gesendete Tage unter beiden Namen in der Tabelle, und der Bericht zählte beide zusammen. Betroffen bist du, wenn du eine Kampagne umbenannt hast, während ein Import ihre vergangenen Tage weiter gesendet hat: mit den Kontoskripten oder mit CSV-Dateien und API-Anfragen, die die Kampagnen-ID enthalten.
+
+Nach dem Update berichtigt der nächste Lauf des Kontoskripts, der ohne Fehler endet, jede Kampagne und jeden Tag, die er sendet. Er liest die letzten 30 Tage. Ein Tag, für den die Plattform die Kampagne nicht mehr liefert, bleibt unverändert. Das Update selbst löscht nichts. Die übrigen Tage berichtigst du so:
+
+1. Verdächtige Tage finden. Die Abfrage liest nur. Ersetze `matomo_`, falls dein Matomo ein anderes Tabellenpräfix nutzt.
+
+   ```sql
+   SELECT idsite, `date`, platform, campaign_id,
+          COUNT(*) AS names,
+          IF(COUNT(DISTINCT currency) = 1, SUM(cost), NULL) AS total,
+          IF(COUNT(DISTINCT currency) = 1, MIN(cost), NULL) AS lowest,
+          IF(COUNT(DISTINCT currency) = 1, MAX(cost), NULL) AS highest,
+          GROUP_CONCAT(DISTINCT currency) AS currencies,
+          GROUP_CONCAT(campaign_name ORDER BY imported_at SEPARATOR ' | ') AS campaign_names
+   FROM matomo_campaign_costs
+   WHERE campaign_id <> ''
+   GROUP BY idsite, `date`, platform, campaign_id
+   HAVING COUNT(*) > 1
+   ORDER BY idsite, `date`, platform, campaign_id;
+   ```
+
+   Ähnliche Werte in `lowest` und `highest` sprechen für eine Umbenennung. Zwei Namen können auch richtig sein, zum Beispiel wenn du zwei Teile einer Kampagne bewusst importiert hast. Vergleiche die Summe mit der Werbeplattform. Nennt `currencies` mehr als eine Währung, bleiben die Beträge leer, vergleiche dann die einzelnen Datensätze. Zeilen mit der Plattform `other` oder mit `�` in der ID lassen sich mit Schritt 2 nicht berichtigen, siehe unten.
+2. Importiere diese Tage noch einmal mit denselben Kampagnen-IDs und derselben Plattform. Die neuen Datensätze ersetzen alle alten Namen, du musst vorher nichts löschen. Für Google Ads ersetzt du in einer Kopie des Skripts die Zeile mit `WHERE` durch die folgende mit deinen Daten und startest die Kopie einmal:
+
+   ```js
+        "WHERE segments.date BETWEEN '2026-10-01' AND '2026-10-31'";
+   ```
+
+   Für Microsoft Advertising (Bing Ads) und andere benannte Plattformen lädst du eine CSV dieser Tage mit ausgefüllter Spalte Kampagnen-ID hoch.
+3. Führe die Abfrage noch einmal aus.
+
+Schritt 2 klappt nicht bei der Plattform `other`, bei IDs mit `�` und bei Zeilen ohne Kampagnen-ID. Zeilen ohne ID zeigt die Abfrage nicht an. Dort musst du die alten Datensätze löschen und die Tage neu importieren:
+
+- Das Löschen entfernt **alle** Kampagnen der Plattform im gewählten Zeitraum, bei `other` die aller Netzwerke. Stell vorher sicher, dass du die vollständigen Daten dieses Zeitraums für jedes Konto und Netzwerk hast.
+- Der Löschknopf auf der Verwaltungsseite entfernt den ganzen dort angezeigten Zeitraum. Für einzelne Tage nimmst du die API-Methode `CampaignCosts.deleteCosts` mit `dateFrom` und `dateTo`.
 
 ## Wenn etwas nicht passt
 
@@ -90,6 +138,7 @@ Einträge ohne Gegenstück bleiben sichtbar: "Kosten ohne passende Matomo-Kampag
 | Skript bricht ab, im Log steht eine HTML-Seite statt einer Antwort von Matomo | Vor Matomo liegt eine Anmeldeseite, ein HTTP-Passwort oder eine IP-Sperre. Gib `index.php` für POST-Anfragen aus dem Internet frei. |
 | Microsoft-Skript: "Stopped at a script limit" | Zu viele Kampagnen für einen Lauf. Dieser Lauf hat nichts an Matomo gesendet. Teile das Konto auf oder nutze den CSV-Upload. |
 | ROAS und KUR leer | Kostenwährung weicht von der Website-Währung ab (der Bericht zeigt einen Hinweis) oder es gibt keinen Umsatz. |
+| Kosten einer Kampagne nach dem Umbenennen zu hoch | Versionen vor 6.0.6 haben erneut gesendete Tage doppelt gezählt. Aktualisiere das Plugin, lass das Skript einmal laufen und berichtige die übrigen Tage wie unter "Umbenannte Kampagnen" beschrieben. |
 | Kampagne erscheint doppelt (mit und ohne Kosten) | Namen in Werbekonto und `utm_campaign` weichen ab. Gleiche die Namen an oder nutze IDs (siehe "Zuordnung"). |
 | Kampagne erscheint als Zahl ohne Kosten | In der Ziel-URL steht die Kampagnen-ID als Name (`mtm_campaign={campaignid}`). Setze dort den Kampagnennamen ein oder nutze Marketing Campaigns Reporting mit `mtm_cid` (siehe "Zuordnung"). |
 | Kampagne "(UTM parameter discarded)" ohne Kosten | Dein Matomo verwirft Kampagnenparameter bei Besuchen ohne Einwilligung (Hybrid-Tracking mit CNIL-Ausnahme). Diese Besuche zählen ohne Kampagnennamen. ROAS und CPA je Kampagne beziehen sich dann nur auf Besuche mit Einwilligung. |

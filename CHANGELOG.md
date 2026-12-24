@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.0.6 (beta)
+
+- Fixed: costs of a renamed campaign were counted twice. The campaign name was part of a record's identity, so days sent again after a rename were stored under the old and the new name, and the report added both. This could make cost, clicks, CPA and cost / revenue too high and ROAS too low.
+- Affected: all earlier versions, if a campaign was renamed while an import kept sending its past days with the campaign ID (the Google Ads and Microsoft Advertising scripts send the previous 30 days on every run). Campaigns that kept their name are not affected.
+- Now a record with a campaign ID replaces all records of the same website, day, platform and ID, whatever their name. **Changed behaviour:** if you import several names for one ID and day on purpose, send them in one file or request. A later import with only some of them removes the others. The CSV upload page says so too. Imports with rejected rows remove no old names.
+- Not changed: platform `other` and records without a campaign ID still keep every name, so a renamed campaign can still appear twice there. The same applies to IDs containing `�` and to one name containing `�` sent twice for the same ID and day (databases without `utf8mb4`).
+- After the update, the next run of the account script that ends without an error corrects every campaign and day it sends. Older days stay doubled until you import them again. See "Renamed campaigns" in the documentation. The update deletes nothing and does not change the database table or the scripts.
+- Documentation: corrected the statement that matching by ID survives renames, installation through the Marketplace, link to a guide on tagging campaigns.
+
 ## 6.0.5 (beta)
 
 - Plugin homepage now points to https://nam-tran.de/matomo-experte/. No code changes.

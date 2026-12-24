@@ -23,7 +23,7 @@
         "NoData": "No data for this selection.",
         "Site": "Website ID %1$s",
         "Upload": "Import a CSV file",
-        "CsvHelp": "Upload a UTF-8 file of up to 5 MiB. Use a comma, semicolon or tab between columns. Include all eight headers. Clicks and impressions may be empty.",
+        "CsvHelp": "Upload a UTF-8 file of up to 5 MiB. Use a comma, semicolon or tab between columns. Include all eight headers. Clicks and impressions may be empty. A record with a campaign ID replaces everything stored for the same website, day, platform and ID, also under other names. Keep all names of one ID and day in one file. Files with rejected records, platform other and records without an ID remove no other names.",
         "File": "CSV file",
         "Preview": "Preview",
         "Record": "Record",
