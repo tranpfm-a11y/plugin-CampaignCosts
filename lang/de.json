@@ -23,7 +23,7 @@
         "NoData": "Für diese Auswahl liegen keine Daten vor.",
         "Site": "Website-ID %1$s",
         "Upload": "CSV-Datei importieren",
-        "CsvHelp": "Eine UTF-8-Datei mit maximal 5 MiB und allen acht Spaltenüberschriften auswählen. Als Trennzeichen sind Komma, Semikolon und Tabulator möglich. Klicks und Impressionen dürfen leer bleiben.",
+        "CsvHelp": "Eine UTF-8-Datei mit maximal 5 MiB und allen acht Spaltenüberschriften auswählen. Als Trennzeichen sind Komma, Semikolon und Tabulator möglich. Klicks und Impressionen dürfen leer bleiben. Eine Zeile mit Kampagnen-ID ersetzt alles, was für dieselbe Website, denselben Tag, dieselbe Plattform und dieselbe ID gespeichert ist, auch unter anderen Namen. Alle Namen einer ID und eines Tages gehören deshalb in eine Datei. Dateien mit abgelehnten Zeilen, die Plattform other und Zeilen ohne ID entfernen keine anderen Namen.",
         "File": "CSV-Datei",
         "Preview": "Vorschau",
         "Record": "Datensatz",
