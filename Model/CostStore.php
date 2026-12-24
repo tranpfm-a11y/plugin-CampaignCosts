@@ -9,6 +9,14 @@ use Throwable;
 
 final class CostStore
 {
+    private const WARNINGS = [
+        'placeholder' => 'campaignId: this is a placeholder, not an ID. The row was stored, but it replaced nothing '
+            . 'stored under other names. Send the real ID or leave it empty.',
+        'shortened' => 'campaignId: a spreadsheet shortened this ID (scientific notation) and digits are lost. The row '
+            . 'was stored, but it replaced nothing stored under other names. Format the ID column as text before the '
+            . 'IDs are entered or loaded, or use the original export of the ad platform.',
+    ];
+
     private string $table;
 
     public function __construct()
@@ -41,7 +49,8 @@ final class CostStore
         // other characters outside the Basic Multilingual Plane. Replace them instead of failing.
         $bmpOnly = stripos((string) (new Settings())->getUsedCharset(), 'utf8mb4') !== 0;
         return $this->mutate($site, function () use ($site, $entries, $source, $listErrors, $bmpOnly) {
-            $result = ['inserted' => 0, 'replaced' => 0, 'rejectedCount' => 0, 'rejected' => []];
+            $result = ['inserted' => 0, 'replaced' => 0, 'rejectedCount' => 0, 'rejected' => [],
+                'warningCount' => 0, 'warnings' => []];
             $batch = [];
             $renames = ['written' => [], 'candidates' => [], 'inserted' => [], 'unclear' => []];
             foreach ($entries as $entry) {
@@ -53,6 +62,13 @@ final class CostStore
                     continue;
                 }
                 $data = $entry['data'];
+                $problem = Input::idProblem($data['campaignId']);
+                if ($problem !== null) {
+                    ++$result['warningCount'];
+                    if ($listErrors) {
+                        $result['warnings'][] = ['row' => $entry['row'], 'reason' => self::WARNINGS[$problem]];
+                    }
+                }
                 if ($bmpOnly) {
                     $data['campaignId'] = Input::bmpOnly($data['campaignId']);
                     $data['campaignName'] = Input::bmpOnly($data['campaignName']);
@@ -115,13 +131,13 @@ final class CostStore
 
     /**
      * Whether the campaign ID alone identifies the campaign. "other" can hold several ad networks whose
-     * IDs may collide, and rows without an ID are only known by name. IDs with a replacement character
-     * can stand for several original IDs, see Input::bmpOnly(). All of them keep every name.
+     * IDs may collide, and rows without an ID are only known by name. Placeholders, shortened IDs and IDs with
+     * a replacement character can stand for several campaigns, see Input. All of them keep every name.
      */
     private static function identifiedById(array $row): bool
     {
         return $row['campaignId'] !== '' && $row['platform'] !== 'other'
-            && !str_contains($row['campaignId'], "\u{FFFD}");
+            && !str_contains($row['campaignId'], "\u{FFFD}") && Input::idProblem($row['campaignId']) === null;
     }
 
     private static function campaignDay(string $date, string $platform, string $id): string

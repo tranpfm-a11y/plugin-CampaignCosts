@@ -25,14 +25,16 @@ class API extends \Piwik\Plugin\API
      * cost, currency, clicks and impressions. A row with the same website, day, platform, campaign ID
      * and campaign name replaces the stored values. Rows with a campaign ID also replace that campaign's
      * values stored under other names for the same day, so send all names of one ID and day in one call.
-     * Platform "other", rows without an ID and calls with rejected rows keep every name. Requires Write access.
+     * Platform "other", rows without a usable ID (empty, a placeholder such as "--" or "0", or shortened by a
+     * spreadsheet as in "1.23E+10") and calls with rejected rows keep every name. Requires Write access.
      *
      * The JSON is read without Matomo's HTML sanitising (annotation below) and validated per row.
      * @unsanitized
      *
      * @param int $idSite
      * @param string $rows
-     * @return array inserted, replaced, rejectedCount and rejected (one-based row and reason)
+     * @return array inserted, replaced, rejectedCount and rejected (one-based row and reason),
+     *               warningCount and warnings (accepted rows with an unusable campaign ID)
      */
     public function importCosts($idSite, $rows)
     {

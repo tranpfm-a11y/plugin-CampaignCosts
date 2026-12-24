@@ -48,6 +48,25 @@ final class Input
         return preg_replace('/[\x{10000}-\x{10FFFF}]/u', "\u{FFFD}", $value);
     }
 
+    /**
+     * Whether a campaign ID cannot identify one campaign: a placeholder such as "--", "0" or "n/a", or an ID
+     * that a spreadsheet shortened to scientific notation ("1,23457E+10"). Several campaigns can share such a
+     * value, so it must never replace anything stored under another name. An empty ID is no problem.
+     *
+     * @return string|null 'placeholder', 'shortened' or null
+     */
+    public static function idProblem(string $id): ?string
+    {
+        if ($id === '') {
+            return null;
+        }
+        if (preg_match('~^\d+(?:[.,]\d+)?E\+?\d+$~iDu', $id) === 1) {
+            return 'shortened';
+        }
+        $words = 'n/?a|nv|nan|null|none|undefined|unknown|unbekannt|not set|keine?';
+        return preg_match("~^(?:[\\W_]*|0+(?:[.,]0+)?|[\\W_]*(?:$words)[\\W_]*)$~iDu", $id) === 1 ? 'placeholder' : null;
+    }
+
     private static function label($value, string $key, int $max, bool $required): string
     {
         if (!is_string($value) || preg_match('//u', $value) !== 1 || preg_match('/[\x00-\x1f\x7f]/', $value)) {

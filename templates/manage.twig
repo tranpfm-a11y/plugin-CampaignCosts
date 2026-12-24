@@ -22,6 +22,8 @@
 {% if previewToken %}
     <h3>{{ 'CampaignCosts_Preview'|translate }}</h3>
     <p id="previewCounts">{{ 'CampaignCosts_Validation'|translate(valid, rejected) }}</p>
+    {% if idProblems.shortened %}<div class="alert alert-warning" id="shortenedIds">{{ 'CampaignCosts_ShortenedIds'|translate(idProblems.shortened) }}</div>{% endif %}
+    {% if idProblems.placeholder %}<div class="alert alert-warning" id="placeholderIds">{{ 'CampaignCosts_PlaceholderIds'|translate(idProblems.placeholder) }}</div>{% endif %}
     <table class="dataTable"><thead><tr>
         {% for key in ['Record','Preview','Status'] %}<th>{{ ('CampaignCosts_' ~ key)|translate }}</th>{% endfor %}
     </tr></thead><tbody>
@@ -33,7 +35,7 @@
             {% else %}
                 {{ entry.sample }}
             {% endif %}
-        </td><td>{{ entry.reason|default('CampaignCosts_Valid'|translate) }}</td></tr>
+        </td><td>{{ entry.reason|default((entry.idProblem is defined ? 'CampaignCosts_ValidUnusableId' : 'CampaignCosts_Valid')|translate) }}</td></tr>
     {% endfor %}
     </tbody></table>
     {% if page > 1 %}<a href="{{ base }}manage&amp;previewPage={{ page - 1 }}">{{ 'CampaignCosts_Previous'|translate }}</a>{% endif %}
