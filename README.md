@@ -2,7 +2,7 @@
 
 ## Description
 
-> **Beta.** Tested in Docker on Matomo 5.14 and 6.0 (40 end-to-end checks, PHPUnit). The Google Ads and Microsoft Advertising (Bing Ads) scripts have so far only been tested against simulated platform APIs, not in live ad accounts. Please report problems as a GitHub issue.
+> **Beta.** Tested in Docker on Matomo 5.14 and 6.0 (43 end-to-end checks, PHPUnit). The Google Ads and Microsoft Advertising (Bing Ads) scripts have so far only been tested against simulated platform APIs, not in live ad accounts. Please report problems as a GitHub issue.
 
 CampaignCosts adds advertising spend to Matomo’s Acquisition reports. Import daily campaign totals from Google Ads or Microsoft Advertising with an account script, or upload a CSV from another platform. The report shows spend, clicks, visits, conversions, revenue, CPC, CPA, ROAS and cost as a percentage of revenue. The plugin makes no outbound requests and collects no visitor identifiers.
 
@@ -14,7 +14,7 @@ CampaignCosts adds advertising spend to Matomo’s Acquisition reports. Import d
 4. For CSV imports, open **Administration → Websites → Campaign costs** on the destination website (users without an Admin role see the section as **Measurables**). Choose a UTF-8 file of up to 5 MiB, review the accepted and rejected records, then import the valid records. The same page lists imported date ranges and lets you delete them.
 5. Open **Acquisition → Campaign costs**, select a period or add the widget to a dashboard. Users need View access to read the report.
 
-CSV accepts comma, semicolon and tab delimiters, ISO dates and German dates such as `30.11.2026` or `1.12.2026`. Include all eight headers in German or English. Quote delimiters in names and double embedded quotation marks. Leave unknown clicks and impressions empty. A German `Datum` header makes `1.234` mean one thousand two hundred and thirty-four. With an English `date` header it means 1.234. A decimal comma is accepted in either format.
+CSV accepts comma, semicolon and tab delimiters, ISO dates and German dates such as `30.11.2026` or `1.12.2026`. Include all eight headers in German or English. Quote delimiters in names and double embedded quotation marks. Leave unknown clicks and impressions empty. Keep all names of one campaign ID and day in one file: a second file with only some of them removes the others. Load or enter campaign IDs in Excel as text, otherwise Excel can shorten them to a form such as `1.23457E+10`. A German `Datum` header makes `1.234` mean one thousand two hundred and thirty-four. With an English `date` header it means 1.234. A decimal comma is accepted in either format.
 
 ```csv
 Datum;Plattform;Kampagnen-ID;Kampagnenname;Kosten;Währung;Klicks;Impressionen
@@ -31,7 +31,7 @@ Use the Matomo API at `index.php?module=API&method=CampaignCosts.importCosts&for
 [{"date":"2026-11-30","platform":"google_ads","campaignId":"007","campaignName":"Winter","cost":40.50,"currency":"EUR","clicks":25,"impressions":1000}]
 ```
 
-Dates use the website calendar. Send non-negative amounts with up to four decimal places, an uppercase three-letter currency and integer counts. Send all names of one campaign ID and day in the same request. Strings preserve large integer values and leading zeros in IDs. The response includes `inserted`, `replaced`, `rejectedCount` and `rejected`. Each rejection identifies the one-based input row and gives a reason. A malformed array or an oversized batch fails before any write.
+Dates use the website calendar. Send non-negative amounts with up to four decimal places, an uppercase three-letter currency and integer counts. Send all names of one campaign ID and day in the same request. Strings preserve large integer values and leading zeros in IDs. The response includes `inserted`, `replaced`, `rejectedCount`, `rejected`, `warningCount` and `warnings` (stored rows with an unusable campaign ID). Each rejection identifies the one-based input row and gives a reason. A malformed array or an oversized batch fails before any write.
 
 | API method | Parameters | Access |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Use `day`, `week`, `month` or `year` with an ISO date, `today` or `yesterday`. U
 
 ## FAQ
 
-**What happens when I import the same day again?** A record with the same website, day, platform, campaign ID and campaign name replaces the previous record, including its currency and source. A record with a campaign ID also replaces the records of that ID and day stored under other names, so a renamed campaign is not counted twice. Two names for the same ID and day are kept only if one import contains both. Platform `other`, records without a campaign ID and imports with rejected rows keep every name (one more exception, for databases without `utf8mb4`, is described under "Renamed campaigns" in the documentation). A campaign or day that is missing from the import keeps its previous values. To correct any other changed key, remove the affected platform/date range and reimport its complete data.
+**What happens when I import the same day again?** A record with the same website, day, platform, campaign ID and campaign name replaces the previous record, including its currency and source. A record with a campaign ID also replaces the records of that ID and day stored under other names, so a renamed campaign is not counted twice. **Do not split one campaign ID across files or requests:** a later import with only some of its names for a day removes the other names of that day. Two names for the same ID and day are kept only if one import contains both. Platform `other`, records without a usable campaign ID (empty, a placeholder such as `--` or `0`, or shortened by a spreadsheet as in `1.23457E+10`) and imports with rejected rows keep every name (one more exception, for databases without `utf8mb4`, is described under "Renamed campaigns" in the documentation). A campaign or day that is missing from the import keeps its previous values. To correct any other changed key, remove the affected platform/date range and reimport its complete data.
 
 **I used an older version and renamed a campaign. What now?** Versions before 5.0.6 counted the days sent again after a rename twice. After the update, the next run of the account script that ends without an error corrects every campaign and day it sends (it reads the previous 30 days). Older days stay doubled until you import them again: see [Renamed campaigns](docs/index.md#renamed-campaigns).
 

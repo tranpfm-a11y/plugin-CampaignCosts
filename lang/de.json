@@ -23,11 +23,14 @@
         "NoData": "Für diese Auswahl liegen keine Daten vor.",
         "Site": "Website-ID %1$s",
         "Upload": "CSV-Datei importieren",
-        "CsvHelp": "Eine UTF-8-Datei mit maximal 5 MiB und allen acht Spaltenüberschriften auswählen. Als Trennzeichen sind Komma, Semikolon und Tabulator möglich. Klicks und Impressionen dürfen leer bleiben. Eine Zeile mit Kampagnen-ID ersetzt alles, was für dieselbe Website, denselben Tag, dieselbe Plattform und dieselbe ID gespeichert ist, auch unter anderen Namen. Alle Namen einer ID und eines Tages gehören deshalb in eine Datei. Dateien mit abgelehnten Zeilen, die Plattform other und Zeilen ohne ID entfernen keine anderen Namen.",
+        "CsvHelp": "Eine UTF-8-Datei mit maximal 5 MiB und allen acht Spaltenüberschriften auswählen. Als Trennzeichen sind Komma, Semikolon und Tabulator möglich. Klicks und Impressionen dürfen leer bleiben. Eine Zeile mit Kampagnen-ID ersetzt alles, was für dieselbe Website, denselben Tag, dieselbe Plattform und dieselbe ID gespeichert ist, auch unter anderen Namen. Alle Namen einer ID und eines Tages gehören deshalb in eine Datei. Dateien mit abgelehnten Zeilen, die Plattform other und Zeilen ohne brauchbare ID entfernen keine anderen Namen. Nicht brauchbar sind von einer Tabellenkalkulation verkürzte IDs (1,23457E+10) und Platzhalter wie -- oder 0.",
         "File": "CSV-Datei",
         "Preview": "Vorschau",
         "Record": "Datensatz",
         "Valid": "Gültig",
+        "ValidUnusableId": "Gültig, aber die Kampagnen-ID ist nicht brauchbar",
+        "ShortenedIds": "%1$s Datensätze enthalten eine Kampagnen-ID, die eine Tabellenkalkulation verkürzt hat, zum Beispiel 1,23457E+10. Die fehlenden Ziffern lassen sich aus dieser Datei nicht wiederherstellen, und verschiedene Kampagnen können dieselbe verkürzte ID bekommen. Importierst du die Datei trotzdem, ersetzen diese Datensätze keine anderen Namen, und der Kampagnenbericht kann mehrere Kampagnen in einer Zeile zusammenfassen. Besser ist eine berichtigte Datei: Nimm den Originalexport der Werbeplattform, ohne ihn in Excel zu speichern. In Excel lädst du ihn über Daten > Aus Text/CSV und stellst die Spalte Kampagnen-ID auf Text, oder du formatierst die Spalte als Text, bevor du die IDs einträgst. Das Format nachträglich zu ändern bringt die Ziffern nicht zurück.",
+        "PlaceholderIds": "%1$s Datensätze enthalten statt einer Kampagnen-ID einen Platzhalter wie -- oder 0. Sie ersetzen keine anderen Namen, und der Kampagnenbericht kann mehrere Kampagnen in einer Zeile zusammenfassen. Trag die echte ID ein oder lass das Feld leer.",
         "Validation": "%1$s gültig, %2$s abgewiesen. Beim Übernehmen werden die gültigen Datensätze importiert.",
         "Previous": "Vorherige Datensätze",
         "Next": "Weitere Datensätze",
@@ -43,6 +46,7 @@
         "UploadFailed": "Upload fehlgeschlagen. Dateigröße und PHP-Uploadlimits prüfen.",
         "Expired": "Die Vorschau ist abgelaufen oder wurde ersetzt. Die Datei erneut prüfen.",
         "InvalidForm": "Ungültiger Formularnachweis. Die Seite erneut laden.",
+        "ImportedUnusableIds": "%1$s der importierten Datensätze haben keine brauchbare Kampagnen-ID. Sie haben nichts ersetzt, was unter anderen Namen gespeichert ist.",
         "Imported": "%1$s neu, %2$s ersetzt, %3$s abgewiesen.",
         "Deleted": "%1$s Datensätze gelöscht."
     }

@@ -57,7 +57,11 @@ Datum;Plattform;Kampagnen-ID;Kampagnenname;Kosten;Währung;Klicks;Impressionen
 30.11.2026;meta;;Winter;1.234,50;EUR;100;12.345
 ```
 
-Erlaubte Plattformen: `google_ads`, `microsoft_ads`, `meta`, `linkedin`, `tiktok`, `other`. Klicks und Impressionen dürfen leer sein. Mit deutscher Kopfzeile (`Datum`) bedeutet `1.234` eintausendzweihundertvierunddreißig.
+**Excel und Kampagnen-IDs:** Excel kann eine lange ID als `1,23457E+10` anzeigen und so in der CSV speichern. Die Ziffern sind dann verloren, und verschiedene Kampagnen können dieselbe verkürzte ID bekommen. Lade den Originalexport der Werbeplattform hoch oder lade ihn in Excel über **Daten → Aus Text/CSV** und stell die ID-Spalte auf **Text**. Trägst du IDs selbst ein, formatiere die Spalte vorher als Text. Stell sie nicht stattdessen auf ein Zahlenformat um: Excel behält nur 15 Stellen einer Zahl, längere IDs werden verändert. Die Vorschau warnt bei IDs in der Form `1,23457E+10` und bei Platzhaltern. Eine auf 15 Stellen gerundete ID erkennt sie nicht.
+
+**Eine ID und ein Tag gehören in eine Datei:** Eine spätere Datei mit nur einem Teil der Namen einer Kampagnen-ID entfernt die anderen Namen dieses Tages (siehe "Umbenannte Kampagnen").
+
+Die Kampagnen-ID darf leer sein, setz aber keinen Platzhalter wie `--` oder `0` ein. Erlaubte Plattformen: `google_ads`, `microsoft_ads`, `meta`, `linkedin`, `tiktok`, `other`. Klicks und Impressionen dürfen leer sein. Mit deutscher Kopfzeile (`Datum`) bedeutet `1.234` eintausendzweihundertvierunddreißig.
 
 ## Schritt 4: Bericht lesen
 
@@ -86,15 +90,20 @@ Einträge ohne Gegenstück bleiben sichtbar: "Kosten ohne passende Matomo-Kampag
 Ein Import mit Kampagnen-ID ersetzt alles, was für dieselbe Website, denselben Tag, dieselbe Plattform und dieselbe ID gespeichert ist, auch unter einem älteren Kampagnennamen. Nach einer Umbenennung speichert der nächste Lauf des Kontoskripts die gesendeten Kampagnen und Tage deshalb unter dem Namen, den die Werbeplattform dann meldet.
 
 - Ohne Marketing Campaigns Reporting ordnet CampaignCosts nur nach Namen zu. Stehen alle Kosten im gewählten Zeitraum unter dem neuen Namen, passen Besuche mit dem alten Wert in `utm_campaign` nicht mehr dazu und erscheinen als Kampagne ohne Kosten (reine Groß- und Kleinschreibung spielt keine Rolle). Mit der Zuordnung über die ID passiert das nicht, sofern die Besuche die ID tragen und die ID nur zu einer Plattform und einer Währung gehört.
-- Enthält ein Import mehrere Namen für dieselbe ID und denselben Tag, bleiben alle erhalten und werden im Kampagnenbericht addiert, getrennt nach Währung. Schick sie in einer Datei oder einer API-Anfrage, denn ein späterer Import mit nur einem Teil dieser Namen entfernt die anderen.
+- Enthält ein Import mehrere Namen für dieselbe ID und denselben Tag, bleiben alle erhalten und werden im Kampagnenbericht addiert, getrennt nach Währung. **Schick sie in einer Datei oder einer API-Anfrage, denn ein späterer Import mit nur einem Teil dieser Namen entfernt die anderen.**
 - Enthält ein Import abgelehnte Zeilen, entfernt er keine alten Namen, denn eine abgelehnte Zeile könnte einer von mehreren Namen sein. Berichtige die Zeilen und importiere die Daten noch einmal.
+- Platzhalter wie `--`, `0` oder `n/a` und von einer Tabellenkalkulation verkürzte IDs (`1,23457E+10`) gelten hier nicht als Kampagnen-ID, weil mehrere Kampagnen sie teilen können. Solche Zeilen ersetzen nur denselben Namen, alle anderen bleiben. Die CSV-Vorschau und die API-Antwort weisen darauf hin.
 - Bei der Plattform `other` und bei Zeilen ohne Kampagnen-ID bleibt jeder Name erhalten, weil dort keine verlässliche ID die Kampagne bestimmt. Nach einer Umbenennung bleiben beide Namen stehen, bis du den alten löschst (siehe unten). Dasselbe gilt für IDs mit dem Zeichen `�`, das Matomo-Datenbanken ohne `utf8mb4` anstelle eines Emojis speichern. Enthält ein Import denselben Namen mit `�` zweimal für eine ID und einen Tag, wurden vermutlich zwei Namen zu einem verkürzt. Dann bleiben die alten Namen dieses Tages stehen. Benenne die Kampagnen um oder berichtige die Datei und importiere noch einmal.
 
 ### Doppelt gezählte Tage aus Versionen vor 5.0.6 bereinigen
 
 Bis 5.0.5 gehörte der Kampagnenname zum Schlüssel eines Datensatzes. Nach einer Umbenennung standen erneut gesendete Tage unter beiden Namen in der Tabelle, und der Bericht zählte beide zusammen. Betroffen bist du, wenn du eine Kampagne umbenannt hast, während ein Import ihre vergangenen Tage weiter gesendet hat: mit den Kontoskripten oder mit CSV-Dateien und API-Anfragen, die die Kampagnen-ID enthalten.
 
-Nach dem Update berichtigt der nächste Lauf des Kontoskripts, der ohne Fehler endet, jede Kampagne und jeden Tag, die er sendet. Er liest die letzten 30 Tage. Ein Tag, für den die Plattform die Kampagne nicht mehr liefert, bleibt unverändert. Das Update selbst löscht nichts. Die übrigen Tage berichtigst du so:
+Nach dem Update berichtigt der nächste Lauf des Kontoskripts, der ohne Fehler endet, jede Kampagne und jeden Tag, die er sendet. Er liest die letzten 30 Tage. Ein Tag, für den die Plattform die Kampagne nicht mehr liefert, bleibt unverändert. Das Update selbst löscht nichts. Die übrigen Tage berichtigst du selbst.
+
+**Ohne Datenbankzugang:** Fang bei Schritt 2 an und sende den ganzen Zeitraum seit der Umbenennung noch einmal. Die betroffenen Tage musst du nicht kennen, denn jede erneut gesendete Kampagne wird für jeden gesendeten Tag berichtigt. Eine Seite, die doppelte Tage auflistet, hat das Plugin nicht, und der Kampagnenbericht zeigt nur die Summe in einer Zeile. Einen einzelnen Tag prüfst du mit der API-Methode `CampaignCosts.getCosts` und `period=day`: Steht dieselbe Kampagnen-ID für dieselbe Plattform zweimal in der Antwort, ist sie unter zwei Namen gespeichert. Vergleiche danach die Kosten im Bericht mit der Werbeplattform.
+
+**Mit Datenbankzugang** (zum Beispiel phpMyAdmin): Fang bei Schritt 1 an.
 
 1. Verdächtige Tage finden. Die Abfrage liest nur. Ersetze `matomo_`, falls dein Matomo ein anderes Tabellenpräfix nutzt.
 
@@ -113,17 +122,17 @@ Nach dem Update berichtigt der nächste Lauf des Kontoskripts, der ohne Fehler e
    ORDER BY idsite, `date`, platform, campaign_id;
    ```
 
-   Ähnliche Werte in `lowest` und `highest` sprechen für eine Umbenennung. Zwei Namen können auch richtig sein, zum Beispiel wenn du zwei Teile einer Kampagne bewusst importiert hast. Vergleiche die Summe mit der Werbeplattform. Nennt `currencies` mehr als eine Währung, bleiben die Beträge leer, vergleiche dann die einzelnen Datensätze. Zeilen mit der Plattform `other` oder mit `�` in der ID lassen sich mit Schritt 2 nicht berichtigen, siehe unten.
-2. Importiere diese Tage noch einmal mit denselben Kampagnen-IDs und derselben Plattform. Die neuen Datensätze ersetzen alle alten Namen, du musst vorher nichts löschen. Für Google Ads ersetzt du in einer Kopie des Skripts die Zeile mit `WHERE` durch die folgende mit deinen Daten und startest die Kopie einmal:
+   Ähnliche Werte in `lowest` und `highest` sprechen für eine Umbenennung. Zwei Namen können auch richtig sein, zum Beispiel wenn du zwei Teile einer Kampagne bewusst importiert hast. Vergleiche die Summe mit der Werbeplattform. Nennt `currencies` mehr als eine Währung, bleiben die Beträge leer, vergleiche dann die einzelnen Datensätze. Zeilen mit der Plattform `other`, mit Platzhalter oder verkürzter ID oder mit `�` in der ID lassen sich mit Schritt 2 nicht berichtigen, siehe unten.
+2. Importiere diese Tage noch einmal mit denselben Kampagnen-IDs und derselben Plattform. Die neuen Datensätze ersetzen alle alten Namen, du musst vorher nichts löschen. Für Google Ads ersetzt du in einer Kopie des Skripts die Zeile mit `WHERE` durch die folgende mit deinen Daten, startest die Kopie einmal und löschst sie danach, denn sie enthält das Token:
 
    ```js
         "WHERE segments.date BETWEEN '2026-10-01' AND '2026-10-31'";
    ```
 
    Für Microsoft Advertising (Bing Ads) und andere benannte Plattformen lädst du eine CSV dieser Tage mit ausgefüllter Spalte Kampagnen-ID hoch.
-3. Führe die Abfrage noch einmal aus.
+3. Führe die Abfrage noch einmal aus oder prüfe einzelne Tage mit `CampaignCosts.getCosts`.
 
-Schritt 2 klappt nicht bei der Plattform `other`, bei IDs mit `�` und bei Zeilen ohne Kampagnen-ID. Zeilen ohne ID zeigt die Abfrage nicht an. Dort musst du die alten Datensätze löschen und die Tage neu importieren:
+Schritt 2 klappt nicht bei der Plattform `other`, bei IDs mit `�`, bei Platzhaltern und verkürzten IDs und bei Zeilen ohne Kampagnen-ID. Sendest du jetzt die echten IDs für Tage, die du früher ohne brauchbare ID importiert hast, bleiben die alten Datensätze stehen und die Kosten zählen doppelt. Zeilen ohne ID zeigt die Abfrage nicht an. In all diesen Fällen löschst du zuerst die alten Datensätze und importierst die Tage dann neu:
 
 - Das Löschen entfernt **alle** Kampagnen der Plattform im gewählten Zeitraum, bei `other` die aller Netzwerke. Stell vorher sicher, dass du die vollständigen Daten dieses Zeitraums für jedes Konto und Netzwerk hast.
 - Der Löschknopf auf der Verwaltungsseite entfernt den ganzen dort angezeigten Zeitraum. Für einzelne Tage nimmst du die API-Methode `CampaignCosts.deleteCosts` mit `dateFrom` und `dateTo`.
