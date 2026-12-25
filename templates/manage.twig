@@ -6,6 +6,7 @@
 <h2>{{ 'CampaignCosts_Title'|translate }}</h2>
 <p>{{ 'CampaignCosts_Site'|translate(idSite) }}</p>
 {% if message %}<div class="alert alert-success" role="status" id="importResult">{{ message }}</div>{% endif %}
+{% if not previewToken %}{% include '@CampaignCosts/notices.twig' %}{% endif %}
 {% if error %}<div class="alert alert-danger" role="alert" id="importError">{{ error }}</div>{% endif %}
 
 <h3>{{ 'CampaignCosts_Upload'|translate }}</h3>
@@ -24,6 +25,8 @@
     <p id="previewCounts">{{ 'CampaignCosts_Validation'|translate(valid, rejected) }}</p>
     {% if idProblems.shortened %}<div class="alert alert-warning" id="shortenedIds">{{ 'CampaignCosts_ShortenedIds'|translate(idProblems.shortened) }}</div>{% endif %}
     {% if idProblems.placeholder %}<div class="alert alert-warning" id="placeholderIds">{{ 'CampaignCosts_PlaceholderIds'|translate(idProblems.placeholder) }}</div>{% endif %}
+    {% if idProblems.text %}<div class="alert alert-warning" id="textIds">{{ 'CampaignCosts_TextIds'|translate(idProblems.text) }}</div>{% endif %}
+    {% include '@CampaignCosts/notices.twig' %}
     <table class="dataTable"><thead><tr>
         {% for key in ['Record','Preview','Status'] %}<th>{{ ('CampaignCosts_' ~ key)|translate }}</th>{% endfor %}
     </tr></thead><tbody>
@@ -50,6 +53,7 @@
 {% endif %}
 
 <h3>{{ 'CampaignCosts_Intervals'|translate }}</h3>
+{% if intervals %}<div class="alert alert-warning" id="deleteHelp">{{ 'CampaignCosts_DeleteHelp'|translate }}</div>{% endif %}
 <table class="dataTable"><thead><tr>
     {% for key in ['Platform','From','To','Delete'] %}<th>{{ ('CampaignCosts_' ~ key)|translate }}</th>{% endfor %}
 </tr></thead><tbody>
@@ -58,8 +62,9 @@
         <td><form action="{{ base }}delete" method="post">
             <input type="hidden" name="nonce" value="{{ nonce }}">
             <input type="hidden" name="platform" value="{{ item.platform }}">
-            <input type="hidden" name="dateFrom" value="{{ item.from }}">
-            <input type="hidden" name="dateTo" value="{{ item.to }}">
+            {% for key, field in {From: 'dateFrom', To: 'dateTo'} %}
+            <label>{{ ('CampaignCosts_' ~ key)|translate }} <input required type="date" name="{{ field }}" value="{{ key == 'From' ? item.from : item.to }}" min="{{ item.from }}" max="{{ item.to }}"></label>
+            {% endfor %}
             <button type="submit" class="btn">{{ 'CampaignCosts_Delete'|translate }}</button>
         </form></td></tr>
 {% else %}<tr><td colspan="4">{{ 'CampaignCosts_NoData'|translate }}</td></tr>{% endfor %}

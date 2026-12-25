@@ -1,0 +1,11 @@
+{% autoescape 'html' %}
+{% for kind, notice in notices %}{% if notice.count %}
+<div class="alert {{ kind == 'renamed' ? 'alert-info' : 'alert-warning' }}" id="notice-{{ kind }}">
+    <p>{{ ('CampaignCosts_' ~ kind)|translate(notice.count) }}</p>
+    <ul>{% for e in notice.examples %}<li>{{ e.date }} · {{ e.platform }} · {{ e.campaignId|default('-') }} · {{ e.campaignName }} · {{ e.cost }} {{ e.currency }}
+        → {{ e.newCampaignId|default('-') }} · {{ e.newCampaignName }} · {{ e.newCost }} {{ e.newCurrency }}</li>{% endfor %}</ul>
+    {% if notice.count > notice.examples|length %}<p>{{ 'CampaignCosts_MoreExamples'|translate(notice.count - notice.examples|length) }}</p>{% endif %}
+</div>
+{% endif %}{% endfor %}
+{% if notices.sameId.count|default(0) or notices.sameName.count|default(0) or notices.withoutId.count|default(0) %}<p id="noticeCleanup">{{ 'CampaignCosts_CleanUp'|translate }}</p>{% endif %}
+{% endautoescape %}
