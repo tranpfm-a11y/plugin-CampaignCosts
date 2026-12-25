@@ -25,7 +25,7 @@ function main() {
             while (campaigns.hasNext()) {
                 var campaign = campaigns.next();
                 read++;
-                var id = String(campaign.getId());
+                var id = exactId(campaign.getId());
                 if (seen[id]) continue; // selectors may overlap
                 seen[id] = true;
                 var stats = campaign.getStats();
@@ -84,6 +84,14 @@ function reportingDays(zone, now) {
     return days;
 }
 
+// JavaScript rounds numbers above 9007199254740991. A rounded ID would be the ID of another campaign.
+function exactId(value) {
+    if (typeof value === 'number' && !(value <= 9007199254740991)) {
+        throw new Error('Campaign ID ' + value + ' is not exact. Nothing was sent to Matomo.');
+    }
+    return String(value);
+}
+
 // Kept in each file so it can be pasted directly into the account editor.
 function checkSettings() {
     // A copied token often contains a space, a line break or an invisible character. Matomo would refuse it.
@@ -121,11 +129,17 @@ function sendBatch(rows) {
     }
     if (status < 200 || status >= 300 || !result || result.result === 'error' || !Array.isArray(result.rejected) ||
         result.rejected.length || Number(result.inserted) + Number(result.replaced) !== rows.length) {
-        Logger.log('CampaignCosts HTTP ' + status + ': ' + failureReason(result, rows.length));
-        throw new Error('CampaignCosts did not accept the complete batch (HTTP ' + status + '). See the log.');
+        // The plugin stores the valid rows of a batch even if it rejects others.
+        var stored = result && Array.isArray(result.rejected) ? Number(result.inserted) + Number(result.replaced) : 0;
+        Logger.log('CampaignCosts HTTP ' + status + ': ' + failureReason(result, rows.length) + (stored > 0 ? ' ' + storedSummary(result) : ''));
+        throw new Error('CampaignCosts did not accept the complete batch (HTTP ' + status + '). ' +
+            (stored > 0 ? stored + ' of ' + rows.length + ' rows are already stored in Matomo. ' : '') + 'See the log.');
     }
-    Logger.log('CampaignCosts HTTP ' + status + ': ' + result.inserted + ' inserted, ' + result.replaced + ' replaced.' +
-        noticeSummary(result));
+    Logger.log('CampaignCosts HTTP ' + status + ': ' + storedSummary(result));
+}
+
+function storedSummary(result) {
+    return Number(result.inserted) + ' inserted, ' + Number(result.replaced) + ' replaced.' + noticeSummary(result);
 }
 
 // Never log the raw response: an error page of a server, proxy or firewall can repeat the request with the token.
@@ -135,7 +149,7 @@ function failureReason(result, expected) {
         return 'the response is no answer of the plugin. Check MATOMO_URL, redirects, the firewall and the Matomo server log.';
     }
     if (!result.rejected.length) {
-        return (Number(result.inserted) + Number(result.replaced)) + ' of ' + expected + ' rows stored.';
+        return (Number(result.inserted) + Number(result.replaced) || 0) + ' of ' + expected + ' rows stored.';
     }
     return result.rejected.length + ' rows rejected.' + result.rejected.slice(0, 3).map(function (row) {
         return ' Row ' + Number(row.row) + ': ' + safeText(row.reason).replace(/\.$/, '') + '.';
@@ -143,7 +157,9 @@ function failureReason(result, expected) {
 }
 
 function safeText(text) {
-    return String(text).split(TOKEN_AUTH).join('[redacted]').replace(/[0-9a-f]{32,}/gi, '[redacted]').slice(0, 300);
+    // A line break in an answer must not look like a further line of this log.
+    return String(text).replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]+/g, ' ').split(TOKEN_AUTH).join('[redacted]')
+        .replace(/[0-9a-f]{32,}/gi, '[redacted]').slice(0, 300);
 }
 
 function noticeSummary(result) {

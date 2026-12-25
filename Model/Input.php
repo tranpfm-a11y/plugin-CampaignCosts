@@ -58,9 +58,15 @@ final class Input
         return preg_replace('/[\x{10000}-\x{10FFFF}]/u', "\u{FFFD}", $value);
     }
 
-    /** A number without the spaces and the apostrophe of a spreadsheet cell. Any other ID stays unchanged. */
-    public static function cleanId(string $id): string
+    /**
+     * The campaign number of an ad platform without the spaces and the apostrophe of a spreadsheet cell. Any other ID
+     * stays unchanged. The IDs of "other" can be free text: "12" and "1 2" may be two campaigns there.
+     */
+    public static function cleanId(string $platform, string $id): string
     {
+        if ($platform === 'other') {
+            return $id;
+        }
         $number = preg_replace(['/[\p{Z}\p{Cf}]+/u', "/^'/"], '', $id);
         return preg_match('/^[0-9]+$/D', $number) === 1 ? $number : $id;
     }
@@ -80,7 +86,7 @@ final class Input
         if ($platform === 'linkedin' && preg_match('/^urn:li:sponsoredCampaign:([0-9]+)$/D', $id, $urn) === 1) {
             $id = $urn[1];
         }
-        return preg_match('/^0*([1-9][0-9]*)$/D', self::cleanId($id), $number) === 1 ? $number[1] : null;
+        return preg_match('/^0*([1-9][0-9]*)$/D', self::cleanId($platform, $id), $number) === 1 ? $number[1] : null;
     }
 
     /**
@@ -176,10 +182,12 @@ final class Input
             throw new InvalidArgumentException('currency: expected a three-letter uppercase currency code.');
         }
         $id = array_key_exists('campaignId', $row) ? $row['campaignId'] : '';
+        $date = self::date($row['date'] ?? null);
+        $platform = self::platform($row['platform'] ?? null);
         return [
-            'date' => self::date($row['date'] ?? null),
-            'platform' => self::platform($row['platform'] ?? null),
-            'campaignId' => self::cleanId(self::label(is_int($id) ? (string) $id : $id, 'campaignId', 64, false)),
+            'date' => $date,
+            'platform' => $platform,
+            'campaignId' => self::cleanId($platform, self::label(is_int($id) ? (string) $id : $id, 'campaignId', 64, false)),
             'campaignName' => self::label($row['campaignName'] ?? null, 'campaignName', 255, true),
             'currency' => $row['currency'],
             'cost' => (string) $amount,

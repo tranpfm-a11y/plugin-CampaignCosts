@@ -1,12 +1,12 @@
 # CampaignCosts: Anleitung auf Deutsch
 
-> **Beta.** In Docker auf Matomo 5.14 und 6.0 getestet (End-to-End-Prüfungen und PHPUnit). Die Skripte für Google Ads und Microsoft Advertising (Bing Ads) sind bisher nur gegen nachgebildete Plattform-Schnittstellen getestet. Probleme bitte als [GitHub-Issue](https://github.com/tranpfm-a11y/plugin-CampaignCosts/issues) melden.
+> **Beta.** Die Skripte für Google Ads und Microsoft Advertising (Bing Ads) sind bisher nur gegen nachgebildete Plattform-Schnittstellen getestet. Probleme bitte als [GitHub-Issue](https://github.com/tranpfm-a11y/plugin-CampaignCosts/issues) melden.
 
 CampaignCosts holt Werbekosten in Matomo. Du siehst Kosten, Klicks, CPC, CPA, ROAS und Kosten-Umsatz-Relation neben den Besuchen, Conversions und Umsätzen, die Matomo je Kampagne misst.
 
 ## Voraussetzungen
 
-- Matomo On-Premise 5.x oder 6.x mit PHP 8.1 oder neuer. Matomo Cloud: Dort sind laut Matomo die meisten Plugins vorinstalliert, in einigen Fällen kann der Matomo-Support weitere ergänzen. Das Hochladen einer Plugin-ZIP beschreibt Matomo nur für On-Premise. Getestet ist CampaignCosts nur mit Matomo On-Premise, nicht mit Matomo für WordPress.
+- Matomo On-Premise 5.x oder 6.x mit PHP 8.1 oder neuer. Matomo Cloud: Dort sind laut Matomo die meisten Plugins vorinstalliert, in einigen Fällen kann der Matomo-Support weitere ergänzen. Das Hochladen einer Plugin-ZIP beschreibt Matomo nur für On-Premise. CampaignCosts ist für Matomo On-Premise gemacht. Mit Matomo Cloud und Matomo für WordPress ist es nicht getestet.
 - Für die Installation brauchst du die Rolle Hauptadministrator (Super User).
 - Für die Kontoskripte: Matomo muss per HTTPS aus dem Internet erreichbar sein, denn Google und Microsoft senden von ihren Servern. Vor `index.php` darf deshalb keine Anmeldeseite, kein HTTP-Passwort und keine IP-Sperre liegen.
 - Kampagnen-Tracking: Die Ziel-URLs deiner Anzeigen tragen `utm_campaign` oder `mtm_campaign` (optional `utm_id` oder `mtm_cid`, siehe "Zuordnung").
@@ -58,7 +58,7 @@ Datum;Plattform;Kampagnen-ID;Kampagnenname;Kosten;Währung;Klicks;Impressionen
 30.11.2026;meta;;Winter;1.234,50;EUR;100;12.345
 ```
 
-**Excel und Kampagnen-IDs:** Excel kann eine lange ID als `1,23457E+10` anzeigen und so in der CSV speichern. Die Ziffern sind dann verloren, und verschiedene Kampagnen können dieselbe verkürzte ID bekommen. Lade den Originalexport der Werbeplattform hoch oder lade ihn in Excel über **Daten → Aus Text/CSV** und stell die ID-Spalte auf **Text**. Trägst du IDs selbst ein, formatiere die Spalte vorher als Text. Stell sie nicht stattdessen auf ein Zahlenformat um: Excel behält nur 15 Stellen einer Zahl, längere IDs werden verändert. Die Vorschau warnt bei IDs in der Form `1,23457E+10` und bei Platzhaltern. Eine auf 15 Stellen gerundete ID erkennt sie nicht. Zwei Kampagnen können dann dieselbe Zahl haben, und der Import hält die zweite für einen neuen Namen der ersten. Prüfe die Liste der umbenannten Kampagnen in der Vorschau.
+**Excel und Kampagnen-IDs:** Excel kann eine lange ID als `1,23457E+10` anzeigen und so in der CSV speichern. Die Ziffern sind dann verloren, und verschiedene Kampagnen können dieselbe verkürzte ID bekommen. Lade den Originalexport der Werbeplattform hoch oder lade ihn in Excel über **Daten → Aus Text/CSV** und stell die ID-Spalte auf **Text**. Trägst du IDs selbst ein, formatiere die Spalte vorher als Text. Stell sie nicht stattdessen auf ein Zahlenformat um: Excel behält nur 15 Stellen einer Zahl, längere IDs werden verändert. Die Vorschau warnt bei IDs in der Form `1,23457E+10` und bei Platzhaltern. Eine einzelne auf 15 Stellen gerundete ID erkennt sie nicht. Sie meldet die gerundete ID (`1234567890123450`) nur, wenn die genaue (`1234567890123456`) am selben Tag mit demselben Kampagnennamen vorkommt. Zwei Kampagnen können dann dieselbe Zahl haben, und der Import hält die zweite für einen neuen Namen der ersten. Prüfe die Liste der umbenannten Kampagnen in der Vorschau.
 
 **Trag die Kampagnen-ID ein:** Nur mit der Zahl aus der Werbeplattform erkennt der Import eine umbenannte Kampagne (siehe "Umbenannte Kampagnen").
 
@@ -92,7 +92,7 @@ Ein Import ersetzt den Datensatz mit derselben Website, demselben Tag, derselben
 
 - Die Plattform ist nicht `other`, und die Kampagnen-ID ist die Zahl aus der Werbeplattform. Leerzeichen und ein Apostroph am Anfang stören nicht. Bei LinkedIn gilt auch `urn:li:sponsoredCampaign:512345678`.
 - Für diese ID und diesen Tag ist genau ein anderer Name gespeichert, und der Import enthält dafür genau einen Namen, der neu ist.
-- Keine abgelehnte Zeile kann zu dieser Kampagne gehören. Eine abgelehnte Zeile ohne lesbare Kampagnennummer könnte zu jeder Kampagne gehören.
+- Keine abgelehnte Zeile desselben Tages und derselben Plattform kann zu dieser Kampagne gehören. Eine abgelehnte Zeile ohne lesbare Kampagnennummer könnte zu jeder Kampagne gehören, eine ohne lesbaren Tag oder lesbare Plattform zu jedem Tag und jeder Plattform.
 
 Die Kontoskripte senden immer die Zahl. Nach einer Umbenennung speichert der nächste Lauf die gesendeten Tage deshalb unter dem Namen, den die Werbeplattform dann meldet. Vorschau, Importergebnis und API-Antwort nennen die ersetzten Datensätze mit altem Namen und alten Kosten.
 
@@ -106,11 +106,13 @@ In allen anderen Fällen bleibt der gespeicherte Datensatz stehen und zählt zus
 
 | Meldung | Gespeicherter Datensatz, der stehen bleibt | Richtig, wenn | Doppelt, wenn |
 | --- | --- | --- | --- |
-| `sameId` | gleiche Kampagnen-ID und gleicher Tag, anderer Name | er ein zusätzlicher Datensatz ist, zum Beispiel eine Gebühr | er ein alter Name ist |
-| `sameName` | gleicher Kampagnenname und gleicher Tag, andere oder keine ID | die Kampagnen zu verschiedenen Konten gehören | du nur die ID ergänzt, entfernt oder berichtigt hast |
+| `sameId` | gleiche Kampagnen-ID und gleicher Tag, anderer Name oder andere Schreibweise der ID (`007` und `7`) | er ein zusätzlicher Datensatz ist, zum Beispiel eine Gebühr | er ein alter Name ist oder derselbe Datensatz in zwei Schreibweisen |
+| `sameName` | gleicher Kampagnenname und gleicher Tag, einer der beiden Datensätze ohne Kampagnennummer oder mit einer langen ID, die Excel auf 15 Stellen gerundet hat | die Kampagnen zu verschiedenen Konten gehören | du nur die ID ergänzt, entfernt oder berichtigt hast |
 | `withoutId` | keine Kampagnen-ID, anderer Name als die neuen Datensätze ohne ID | er zu einer anderen Kampagne oder einem anderen Konto gehört | du eine Kampagne umbenannt hast |
 
 Importierst du ohne Kampagnen-ID und benennst eine Kampagne um, sind danach also beide Namen gespeichert. Dasselbe gilt für Platzhalter wie `--`, `0` oder `k.A.`, Fehlerwerte wie `#BEZUG!`, verkürzte IDs (`1,23457E+10`), eigene Texte als ID und die Plattform `other`. Sind mehrere Namen einer ID an einem Tag gespeichert, addiert sie der Kampagnenbericht, getrennt nach Währung. `repeated` zählt Zeilen eines Imports mit gleichem Tag, gleicher Plattform, gleicher ID und gleichem Namen: Gespeichert wird nur die letzte.
+
+`sameId` und `sameName` vergleichen auch die Zeilen eines Imports untereinander: zwei Schreibweisen einer Nummer oder eine gerundete ID neben der genauen. Zwei Kampagnen mit gleichem Namen und zwei verschiedenen Nummern werden nicht gemeldet, denn das ist bei mehreren Konten normal.
 
 So entfernst du doppelt gezählte Kosten:
 
@@ -118,6 +120,21 @@ So entfernst du doppelt gezählte Kosten:
 2. Wähle auf der Verwaltungsseite unter **Importierte Zeiträume** genau diese Tage und lösche sie, oder nutze die API-Methode `CampaignCosts.deleteCosts` mit `dateFrom` und `dateTo`. Das entfernt **alle** Kampagnen der Plattform an diesen Tagen, egal aus welchem Konto oder Skript sie stammen.
 3. Importiere die Exporte mit ausgefüllter Spalte Kampagnen-ID. Ein Kontoskript sendet nur die letzten 30 abgeschlossenen Tage noch einmal: Starte es direkt nach dem Löschen, und zwar in jedem Konto.
 4. Vergleiche die Summe je Tag mit der Werbeplattform.
+
+### Kosten prüfen, wenn du 5.0.6 oder 6.0.6 genutzt hast
+
+Diese beiden Versionen konnten Kosten löschen, ohne es zu melden, wenn du für denselben Tag und dieselbe Plattform mehrere Dateien oder Anfragen importiert hast. Betroffen sind Kampagnen, die statt einer ID denselben Platzhalter hatten (zum Beispiel `n.a.`), und zusätzliche Datensätze unter einer Kampagnen-ID, zum Beispiel eine Gebühr. Das Update bringt gelöschte Kosten nicht zurück. Prüfe sie einmal:
+
+1. Exportiere alle Tage noch einmal, die du mit 5.0.6 oder 6.0.6 importiert hast. Nimm die Originalexporte **aller** Werbekonten und bewahre die Dateien auf.
+2. Vergleiche die Summen je Tag, Plattform und Währung mit Matomo. Die API-Methode `CampaignCosts.getCosts` mit `period=day` nennt die gespeicherten Datensätze.
+3. Fehlen Kosten, schreib **alle Namen derselben Kampagnennummer in eine Datei**, zum Beispiel die Kampagne und ihre Gebühr, und importiere sie. Bei zwei Dateien ersetzt der zweite Name wieder den ersten.
+4. Vergleiche die Summen noch einmal. Sind sie jetzt zu hoch, hilft der Abschnitt "Kosten, die doppelt zählen können".
+
+### Bekannte Grenzen
+
+- **Der Bestand ändert sich zwischen Vorschau und Import.** Die Vorschau zeigt, was der Import in diesem Moment tun würde. Speichert ein Kontoskript oder eine andere Person Kosten, bevor du auf Importieren klickst, kann der Import einen alten Namen ersetzen, den die Vorschau nicht genannt hat. Das Importergebnis zeigt immer, was wirklich passiert ist. Lies es deshalb auch.
+- **Mehrere Werbenetzwerke unter `other`.** Nutzen zwei Netzwerke dieselbe Kampagnen-ID, addiert der Kampagnenbericht sie in einer Zeile. Die Gesamtkosten stimmen, CPA, ROAS und KUR der einzelnen Kampagnen aber nicht. Gib den IDs je Netzwerk einen Zusatz, zum Beispiel `netzwerk1-42`. Der Bericht ordnet diese Kosten dann über den Kampagnennamen zu.
+- **Eine Umbenennung ohne Kampagnen-ID wird nur einmal gemeldet.** `withoutId` erscheint bei dem Import, der den neuen Namen bringt. Importierst du dieselbe Datei noch einmal, kommt keine Meldung, obwohl beide Namen gespeichert sind. Räum deshalb nach der ersten Meldung auf oder vergleiche die Summen mit der Werbeplattform.
 
 ### Datenbanken ohne `utf8mb4`
 
@@ -161,7 +178,8 @@ Für Microsoft Advertising (Bing Ads) und andere Plattformen lädst du eine CSV 
 | Meldung oder Bild | Ursache und Lösung |
 | --- | --- |
 | Skript bricht ab: "Set MATOMO_URL (HTTPS installation directory), ID_SITE and TOKEN_AUTH." | Ein Wert fehlt oder `MATOMO_URL` ist keine HTTPS-Adresse. |
-| Skript bricht ab: "CampaignCosts did not accept the complete batch (HTTP ...)" | Grund im Log lesen: meist falsches Token, Nutzer ohne Schreibrecht für `ID_SITE` oder URL zeigt nicht auf das Matomo-Verzeichnis. Vorher angenommene Pakete bleiben in Matomo, der nächste Lauf ersetzt sie. |
+| Skript bricht ab: "CampaignCosts did not accept the complete batch (HTTP ...)" | Grund im Log lesen: meist falsches Token, Nutzer ohne Schreibrecht für `ID_SITE` oder URL zeigt nicht auf das Matomo-Verzeichnis. Vorher angenommene Pakete bleiben in Matomo, der nächste Lauf ersetzt sie. Hat Matomo nur einzelne Zeilen abgelehnt, sind die anderen Zeilen des Pakets gespeichert. Der Fehlertext nennt dann die Zahl, und im Log stehen auch ersetzte Namen und Datensätze, die doppelt zählen können. |
+| Skript bricht ab: "Campaign ID ... is not exact." | Die Werbeplattform hat eine ID über 9007199254740991 als Zahl geliefert, und JavaScript rundet solche Zahlen. Es wurde nichts gesendet, weil die Kosten bei einer anderen Kampagne landen könnten. Lade eine CSV mit den Original-IDs hoch und melde den Fall als [GitHub-Issue](https://github.com/tranpfm-a11y/plugin-CampaignCosts/issues). |
 | Skript bricht ab, obwohl es vorher lief, im Log steht "Unable to authenticate with the provided token. It is either invalid or expired." (deutsch: "Die Authentifizierung mit dem angegebenen Token ist nicht möglich. Er ist entweder ungültig oder abgelaufen.") | Das Token ist abgelaufen (Standard 180 Tage) oder wurde gelöscht. Erstelle ein neues Token für den Import-Nutzer und ersetze `TOKEN_AUTH`. |
 | Skript bricht ab, im Log steht "the response is no answer of the plugin" | Vor Matomo liegt eine Anmeldeseite, eine Weiterleitung, ein HTTP-Passwort oder eine IP-Sperre, oder `MATOMO_URL` stimmt nicht. Gib `index.php` für POST-Anfragen aus dem Internet frei. Die Seite selbst schreibt das Skript nicht ins Log, weil sie das Token enthalten könnte. |
 | Microsoft-Skript: "Stopped at a script limit" | Zu viele Kampagnen für einen Lauf. Dieser Lauf hat nichts an Matomo gesendet. Teile das Konto auf oder nutze den CSV-Upload. |

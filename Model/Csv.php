@@ -72,6 +72,7 @@ final class Csv
                     if (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/D', $r['date'], $date)) {
                         $r['date'] = sprintf('%s-%02d-%02d', $date[3], $date[2], $date[1]);
                     }
+                    $entry += ['date' => $r['date'], 'platform' => $r['platform']];
                     $r['cost'] = self::decimal($r['cost'], $german);
                     foreach (['clicks', 'impressions'] as $field) {
                         $n = $r[$field];
