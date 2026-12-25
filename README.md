@@ -31,7 +31,7 @@ Use the Matomo API at `index.php?module=API&method=CampaignCosts.importCosts&for
 [{"date":"2026-11-30","platform":"google_ads","campaignId":"007","campaignName":"Winter","cost":40.50,"currency":"EUR","clicks":25,"impressions":1000}]
 ```
 
-Dates use the website calendar. Send non-negative amounts with up to four decimal places, an uppercase three-letter currency and integer counts. Send all names of one campaign ID and day in the same request. Strings preserve large integer values and leading zeros in IDs. The response includes `inserted`, `replaced`, `rejectedCount`, `rejected`, `warningCount` and `warnings` (stored rows with an unusable campaign ID). Each rejection identifies the one-based input row and gives a reason. A malformed array or an oversized batch fails before any write.
+Dates use the website calendar. Send non-negative amounts with up to four decimal places, an uppercase three-letter currency and integer counts. Send all names of one campaign ID and day in the same request. Strings preserve large integer values and leading zeros in IDs. The response includes `inserted`, `replaced`, `rejectedCount`, `rejected`, `warningCount` and `warnings` (stored rows with an unusable campaign ID). If rows were rejected, `keptNames` counts the records of the same campaign IDs and days that are still stored under other names: if a campaign was renamed, it counts twice until you import the complete data again. Each rejection identifies the one-based input row and gives a reason. A malformed array or an oversized batch fails before any write.
 
 | API method | Parameters | Access |
 | --- | --- | --- |

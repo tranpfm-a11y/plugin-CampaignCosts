@@ -45,6 +45,8 @@ function costFromMicros(value) {
 
 // Kept in each file so it can be pasted directly into the account editor.
 function checkSettings() {
+    // A copied token often has a space at the end. Matomo would refuse it, and the log could not hide it.
+    if (typeof TOKEN_AUTH === 'string') TOKEN_AUTH = TOKEN_AUTH.trim();
     if (!/^https:\/\/[^/?#@\s]+(?:\/[^?#\s]*)?$/.test(MATOMO_URL) ||
         !/^[1-9]\d*$/.test(String(ID_SITE)) || !TOKEN_AUTH || TOKEN_AUTH === 'REPLACE_WITH_WRITE_TOKEN') {
         throw new Error('Set MATOMO_URL (HTTPS installation directory), ID_SITE and TOKEN_AUTH.');
