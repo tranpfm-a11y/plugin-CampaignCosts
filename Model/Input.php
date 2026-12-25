@@ -67,6 +67,15 @@ final class Input
         return preg_match("~^(?:[\\W_]*|0+(?:[.,]0+)?|[\\W_]*(?:$words)[\\W_]*)$~iDu", $id) === 1 ? 'placeholder' : null;
     }
 
+    /**
+     * Whether the ID stands for one campaign. Otherwise only the name tells campaigns apart. An ID with a
+     * replacement character can come from several IDs, see bmpOnly().
+     */
+    public static function usableId(string $id): bool
+    {
+        return $id !== '' && !str_contains($id, "\u{FFFD}") && self::idProblem($id) === null;
+    }
+
     private static function label($value, string $key, int $max, bool $required): string
     {
         if (!is_string($value) || preg_match('//u', $value) !== 1 || preg_match('/[\x00-\x1f\x7f]/', $value)) {

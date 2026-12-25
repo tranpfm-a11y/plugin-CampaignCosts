@@ -29,8 +29,8 @@
         "Record": "Record",
         "Valid": "Valid",
         "ValidUnusableId": "Valid, but the campaign ID is not usable",
-        "ShortenedIds": "%1$s records contain a campaign ID that a spreadsheet shortened, for example 1.23457E+10. The missing digits cannot be restored from this file, and different campaigns can get the same shortened ID. If you import the file anyway, these records replace no other names, and the campaign report can combine several campaigns in one row. It is better to upload a corrected file: use the original export of the ad platform without saving it in Excel. In Excel, load it with Data > From Text/CSV and set the campaign ID column to Text, or format the column as Text before you enter the IDs. Changing the format afterwards does not bring the digits back.",
-        "PlaceholderIds": "%1$s records contain a placeholder such as -- or 0 instead of a campaign ID. They replace no other names, and the campaign report can combine several campaigns in one row. Enter the real ID or leave the field empty.",
+        "ShortenedIds": "%1$s records contain a campaign ID that a spreadsheet shortened, for example 1.23457E+10. The missing digits cannot be restored from this file, and different campaigns can get the same shortened ID. If you import the file anyway, these records replace no other names, and costs and visits can only be matched by campaign name. It is better to upload a corrected file: use the original export of the ad platform without saving it in Excel. In Excel, load it with Data > From Text/CSV and set the campaign ID column to Text, or format the column as Text before you enter the IDs. Changing the format afterwards does not bring the digits back.",
+        "PlaceholderIds": "%1$s records contain a placeholder such as -- or 0 instead of a campaign ID. They replace no other names, and costs and visits can only be matched by campaign name. Enter the real ID or leave the field empty.",
         "Validation": "%1$s valid, %2$s rejected. Only valid records will be imported.",
         "Previous": "Previous records",
         "Next": "Next records",
@@ -47,6 +47,7 @@
         "Expired": "Preview expired or replaced. Preview the file again.",
         "InvalidForm": "Invalid form token. Reload the page.",
         "ImportedUnusableIds": "%1$s of the imported records have no usable campaign ID. They replaced nothing stored under other names.",
+        "ImportedKeptNames": "Because of the rejected records, %1$s records of the same campaign IDs and days are still stored under other names. If these campaigns were renamed, their costs now count twice. Correct the rejected records and import the complete file again, not only the corrected records.",
         "Imported": "%1$s inserted, %2$s replaced, %3$s rejected.",
         "Deleted": "%1$s records deleted."
     }

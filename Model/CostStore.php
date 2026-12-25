@@ -49,7 +49,7 @@ final class CostStore
         // other characters outside the Basic Multilingual Plane. Replace them instead of failing.
         $bmpOnly = stripos((string) (new Settings())->getUsedCharset(), 'utf8mb4') !== 0;
         return $this->mutate($site, function () use ($site, $entries, $source, $listErrors, $bmpOnly) {
-            $result = ['inserted' => 0, 'replaced' => 0, 'rejectedCount' => 0, 'rejected' => [],
+            $result = ['inserted' => 0, 'replaced' => 0, 'rejectedCount' => 0, 'keptNames' => 0, 'rejected' => [],
                 'warningCount' => 0, 'warnings' => []];
             $batch = [];
             $renames = ['written' => [], 'candidates' => [], 'inserted' => [], 'unclear' => []];
@@ -83,7 +83,10 @@ final class CostStore
                 $this->writeBatch($site, $source, $batch, $result, $renames);
             }
             // A rejected row may be another name of the same campaign. Then nothing proves a name is outdated.
-            if (!$result['rejectedCount']) {
+            // Report how many stayed: if they are outdated, their costs count twice.
+            if ($result['rejectedCount']) {
+                $result['keptNames'] = array_sum(array_map('count', self::oldNames($renames)));
+            } else {
                 $this->removeOldNames($site, $renames, $result);
             }
             return $result;
@@ -131,13 +134,11 @@ final class CostStore
 
     /**
      * Whether the campaign ID alone identifies the campaign. "other" can hold several ad networks whose
-     * IDs may collide, and rows without an ID are only known by name. Placeholders, shortened IDs and IDs with
-     * a replacement character can stand for several campaigns, see Input. All of them keep every name.
+     * IDs may collide, and rows without a usable ID are only known by name, see Input. They keep every name.
      */
     private static function identifiedById(array $row): bool
     {
-        return $row['campaignId'] !== '' && $row['platform'] !== 'other'
-            && !str_contains($row['campaignId'], "\u{FFFD}") && Input::idProblem($row['campaignId']) === null;
+        return $row['platform'] !== 'other' && Input::usableId($row['campaignId']);
     }
 
     private static function campaignDay(string $date, string $platform, string $id): string
@@ -182,12 +183,21 @@ final class CostStore
         }
     }
 
+    /** The stored names per campaign and day that no batch of this import contains. */
+    private static function oldNames(array $renames): array
+    {
+        $old = [];
+        foreach (array_diff_key($renames['candidates'], $renames['unclear']) as $day => $hashes) {
+            $old[$day] = array_diff_key($hashes, $renames['written'][$day]);
+        }
+        return $old;
+    }
+
     /** Removes the old names after all batches are written, in the same transaction. */
     private function removeOldNames(int $site, array $renames, array &$result): void
     {
         $old = [];
-        foreach (array_diff_key($renames['candidates'], $renames['unclear']) as $day => $hashes) {
-            $hashes = array_diff_key($hashes, $renames['written'][$day]);
+        foreach (self::oldNames($renames) as $day => $hashes) {
             foreach ($hashes as $hash => $_) {
                 $old[] = [...explode("\t", $day), (string) $hash];
             }

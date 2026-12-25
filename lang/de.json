@@ -29,8 +29,8 @@
         "Record": "Datensatz",
         "Valid": "Gültig",
         "ValidUnusableId": "Gültig, aber die Kampagnen-ID ist nicht brauchbar",
-        "ShortenedIds": "%1$s Datensätze enthalten eine Kampagnen-ID, die eine Tabellenkalkulation verkürzt hat, zum Beispiel 1,23457E+10. Die fehlenden Ziffern lassen sich aus dieser Datei nicht wiederherstellen, und verschiedene Kampagnen können dieselbe verkürzte ID bekommen. Importierst du die Datei trotzdem, ersetzen diese Datensätze keine anderen Namen, und der Kampagnenbericht kann mehrere Kampagnen in einer Zeile zusammenfassen. Besser ist eine berichtigte Datei: Nimm den Originalexport der Werbeplattform, ohne ihn in Excel zu speichern. In Excel lädst du ihn über Daten > Aus Text/CSV und stellst die Spalte Kampagnen-ID auf Text, oder du formatierst die Spalte als Text, bevor du die IDs einträgst. Das Format nachträglich zu ändern bringt die Ziffern nicht zurück.",
-        "PlaceholderIds": "%1$s Datensätze enthalten statt einer Kampagnen-ID einen Platzhalter wie -- oder 0. Sie ersetzen keine anderen Namen, und der Kampagnenbericht kann mehrere Kampagnen in einer Zeile zusammenfassen. Trag die echte ID ein oder lass das Feld leer.",
+        "ShortenedIds": "%1$s Datensätze enthalten eine Kampagnen-ID, die eine Tabellenkalkulation verkürzt hat, zum Beispiel 1,23457E+10. Die fehlenden Ziffern lassen sich aus dieser Datei nicht wiederherstellen, und verschiedene Kampagnen können dieselbe verkürzte ID bekommen. Importierst du die Datei trotzdem, ersetzen diese Datensätze keine anderen Namen, und Kosten und Besuche lassen sich nur über den Kampagnennamen zuordnen. Besser ist eine berichtigte Datei: Nimm den Originalexport der Werbeplattform, ohne ihn in Excel zu speichern. In Excel lädst du ihn über Daten > Aus Text/CSV und stellst die Spalte Kampagnen-ID auf Text, oder du formatierst die Spalte als Text, bevor du die IDs einträgst. Das Format nachträglich zu ändern bringt die Ziffern nicht zurück.",
+        "PlaceholderIds": "%1$s Datensätze enthalten statt einer Kampagnen-ID einen Platzhalter wie -- oder 0. Sie ersetzen keine anderen Namen, und Kosten und Besuche lassen sich nur über den Kampagnennamen zuordnen. Trag die echte ID ein oder lass das Feld leer.",
         "Validation": "%1$s gültig, %2$s abgewiesen. Beim Übernehmen werden die gültigen Datensätze importiert.",
         "Previous": "Vorherige Datensätze",
         "Next": "Weitere Datensätze",
@@ -47,6 +47,7 @@
         "Expired": "Die Vorschau ist abgelaufen oder wurde ersetzt. Die Datei erneut prüfen.",
         "InvalidForm": "Ungültiger Formularnachweis. Die Seite erneut laden.",
         "ImportedUnusableIds": "%1$s der importierten Datensätze haben keine brauchbare Kampagnen-ID. Sie haben nichts ersetzt, was unter anderen Namen gespeichert ist.",
+        "ImportedKeptNames": "Wegen der abgewiesenen Datensätze sind %1$s Datensätze derselben Kampagnen-IDs und Tage weiter unter anderen Namen gespeichert. Wurden diese Kampagnen umbenannt, zählen ihre Kosten jetzt doppelt. Berichtige die abgewiesenen Datensätze und importiere die ganze Datei noch einmal, nicht nur die berichtigten Datensätze.",
         "Imported": "%1$s neu, %2$s ersetzt, %3$s abgewiesen.",
         "Deleted": "%1$s Datensätze gelöscht."
     }

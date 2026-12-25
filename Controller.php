@@ -78,6 +78,9 @@ class Controller extends ControllerAdmin
         if ($result['warningCount']) {
             $message .= ' ' . Piwik::translate('CampaignCosts_ImportedUnusableIds', [$result['warningCount']]);
         }
+        if ($result['keptNames']) {
+            $message .= ' ' . Piwik::translate('CampaignCosts_ImportedKeptNames', [$result['keptNames']]);
+        }
         return $this->adminPage($site, $message);
     }
 

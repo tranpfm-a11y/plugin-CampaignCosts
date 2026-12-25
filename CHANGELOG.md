@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.0.7 (beta)
+
+- Fixed: the campaign report combined different campaigns in one row if their records had the same placeholder (`--`, `0`, `n/a`) or the same ID shortened by a spreadsheet (`1.23457E+10`) instead of a campaign ID. The total cost was right, but cost, CPA, ROAS and cost / revenue of the single campaigns were not. The report now treats these records like records without an ID and matches them by campaign name.
+- Affected: all earlier versions, if you imported such values by CSV or API. The account scripts always send the real ID. The stored data is correct: update the plugin, no new import is needed.
+- Fixed: an import with rejected rows keeps old names on purpose, but did not tell you that a campaign renamed in the meantime then counts twice. The CSV page now shows how many records are affected, and the API returns `keptNames`. Import the complete corrected file again to remove them.
+- Fixed in both account scripts: spaces around a pasted token are removed. Matomo refused such a token, and if a server or proxy repeats the request in its error page, the token could end up in the script log. Scripts that already import data are not affected and do not have to be replaced.
+- Faster: with Marketing Campaigns Reporting and costs without a campaign ID, the report requested the campaign names of every tracked ID one by one. It now does this only if one of these names was tracked together with an ID.
+- Documentation: ROAS is 0, not empty, if a matching campaign has no revenue.
+
 ## 6.0.6 (beta)
 
 - Fixed: costs of a renamed campaign were counted twice. The campaign name was part of a record's identity, so days sent again after a rename were stored under the old and the new name, and the report added both. This could make cost, clicks, CPA and cost / revenue too high and ROAS too low.

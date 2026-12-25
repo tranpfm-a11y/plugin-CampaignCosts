@@ -38,7 +38,8 @@ final class Report
         $empty = ['visits' => null, 'conversions' => null, 'revenue' => null];
         foreach ($costs as $cost) {
             $name = 'name:' . self::nameKey($cost['campaignName']);
-            $identity = $cost['campaignId'] === '' ? $name : 'id:' . $cost['campaignId'];
+            $usableId = Input::usableId($cost['campaignId']);
+            $identity = $usableId ? 'id:' . $cost['campaignId'] : $name;
             $group = serialize([$cost['platform'], $cost['currency'], $identity]);
             if (isset($groups[$group])) {
                 // A rename keeps its ID. Retain the first sorted label for display and index every alias.
@@ -55,7 +56,7 @@ final class Report
             }
             $candidates[$identity][$i] = $i;
             $candidates[$name][$i] = $i;
-            if ($cost['campaignId'] === '') {
+            if (!$usableId) {
                 $candidates['idless:' . $name][$i] = $i;
             }
             if ($cost['currency'] !== $currency) {

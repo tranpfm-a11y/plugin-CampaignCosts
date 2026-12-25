@@ -50,10 +50,19 @@ final class Analytics
         $costIds = [];
         $idlessNames = [];
         foreach ($costs as $cost) {
-            if ($cost['campaignId'] === '') {
-                $idlessNames[Report::nameKey($cost['campaignName'])] = true;
-            } else {
+            if (Input::usableId($cost['campaignId'])) {
                 $costIds[$cost['campaignId']] = true;
+            } else {
+                $idlessNames[Report::nameKey($cost['campaignName'])] = true;
+            }
+        }
+        if ($idlessNames && count($ids) > 1) {
+            // Every ID without costs needs its own report below. Ask once which names were tracked with an ID at
+            // all, so that this only happens if a cost row can match. "Others" can hide any name.
+            $tracked = self::read('Referrers.getCampaigns', $params, 'campaignId!=', 'name', $ecommerce);
+            if (!in_array('summary', array_column($tracked, 'by'), true)) {
+                $idlessNames = array_intersect_key($idlessNames,
+                    array_flip(array_map([Report::class, 'nameKey'], array_column($tracked, 'label'))));
             }
         }
         foreach ($ids as $bucket) {
@@ -61,7 +70,7 @@ final class Analytics
                 $names[] = $bucket;
                 continue;
             }
-            // An ID-less CSV row can still match named visits carrying a tracking ID.
+            // A CSV row without a usable ID can still match named visits carrying a tracking ID.
             $segment = 'campaignId==' . rawurlencode($bucket['label']);
             foreach (self::read('Referrers.getCampaigns', $params, $segment, 'name', $ecommerce) as $detail) {
                 if ($detail['by'] !== 'name' || !isset($idlessNames[Report::nameKey($detail['label'])])) {

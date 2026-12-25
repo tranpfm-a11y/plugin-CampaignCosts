@@ -34,7 +34,8 @@ class API extends \Piwik\Plugin\API
      * @param int $idSite
      * @param string $rows
      * @return array inserted, replaced, rejectedCount and rejected (one-based row and reason),
-     *               warningCount and warnings (accepted rows with an unusable campaign ID)
+     *               warningCount and warnings (accepted rows with an unusable campaign ID), keptNames (records
+     *               of the same campaign IDs and days that stay under other names because rows were rejected)
      */
     public function importCosts($idSite, $rows)
     {
