@@ -75,10 +75,11 @@ final class CostStore
                 ['count' => 0, 'examples' => []])];
         $batch = [];
         $sent = [];
-        $rejectedNumbers = [];
+        $rejected = [];
         foreach ($entries as $entry) {
             if ($bmpOnly && isset($entry['data']) && Input::bmpOnly($entry['data']['campaignId']) !== $entry['data']['campaignId']) {
-                $entry = ['row' => $entry['row'], 'campaignId' => $entry['data']['campaignId'],
+                $entry = ['row' => $entry['row'], 'date' => $entry['data']['date'], 'platform' => $entry['data']['platform'],
+                    'campaignId' => $entry['data']['campaignId'],
                     'sample' => implode(' · ', array_map('strval', $entry['data'])), 'reason' => 'campaignId: this Matomo '
                         . 'database cannot store emoji and other characters outside the Basic Multilingual Plane. '
                         . 'Different IDs would become equal. Remove them from the ID or convert the database to utf8mb4.'];
@@ -92,9 +93,7 @@ final class CostStore
                 if ($listErrors) {
                     $result['rejected'][] = ['row' => $entry['row'], 'reason' => $entry['reason']];
                 }
-                // It may be another name of the same campaign. Without a readable ID, of any campaign ('').
-                $id = $entry['campaignId'] ?? '';
-                $rejectedNumbers[(is_int($id) || is_string($id) ? Input::campaignNumber('', (string) $id) : null) ?? ''] = true;
+                $rejected[self::rejectedKey($entry)] = true;
                 continue;
             }
             if ($problem !== null) {
@@ -118,7 +117,7 @@ final class CostStore
             $this->runBatch($site, $source, $batch, $result, $sent);
         }
         foreach ($sent as $day => $records) {
-            $renamed = $this->compareDay($site, $day, $records, $rejectedNumbers, $result);
+            $renamed = $this->compareDay($site, $day, $records, $rejected, $result);
             foreach (array_chunk($source === null ? [] : $renamed, 200) as $chunk) {
                 $keys = implode(',', array_fill(0, count($chunk), '(?,?,?,?)'));
                 $values = array_map(fn ($key) => explode("\t", $day . "\t" . $key), $chunk);
@@ -127,6 +126,23 @@ final class CostStore
             }
         }
         return $result;
+    }
+
+    /**
+     * "Day, platform, campaign number" of a rejected row, because it may be another name of this campaign. Without a
+     * readable day and platform both are empty and stand for all. An empty number stands for every campaign.
+     */
+    private static function rejectedKey(array $entry): string
+    {
+        try {
+            $platform = Input::platform($entry['platform'] ?? null);
+            $day = Input::date($entry['date'] ?? null) . "\t" . $platform;
+        } catch (\InvalidArgumentException $e) {
+            $platform = '';
+            $day = "\t";
+        }
+        $id = $entry['campaignId'] ?? '';
+        return $day . "\t" . (is_int($id) || is_string($id) ? Input::campaignNumber($platform, (string) $id) : '');
     }
 
     /**
@@ -180,29 +196,46 @@ final class CostStore
      *   Several names of one number can be intended, for example an additional fee.
      * - sameId: kept, although the import contains the same ID under another name.
      * - sameName: kept, although the import contains the same name and at least one of the two has no campaign
-     *   number. Two different numbers are two campaigns.
+     *   number. Two different numbers are two campaigns, except if Excel has rounded one of them, see longNumber().
      * - withoutId: kept, has no ID, and the import adds a new name without an ID. It may be the old name.
+     *
+     * Inside one import, sameId also counts every further spelling of a campaign number ("007" and "7"), and sameName
+     * a rounded number next to the exact one.
      *
      * @return string[] keys (ID, name hash) of the rows with an old name
      */
-    private function compareDay(int $site, string $day, array $sent, array $rejectedNumbers, array &$result): array
+    private function compareDay(int $site, string $day, array $sent, array $rejected, array &$result): array
     {
         [$date, $platform] = explode("\t", $day);
-        $byId = $severalNames = $nameWithNumber = $nameWithoutNumber = [];
+        $byId = $severalNames = $spellings = $nameWithNumber = $nameWithoutNumber = $longNumbers = [];
         $newWithoutId = null;
         foreach ($sent as $key => $record) {
             [$id] = explode("\t", $key);
             [$state, , , $name] = explode("\t", $record);
             $number = Input::campaignNumber($platform, $id);
             $sameId = self::sameId($number, $id);
+            $nameKey = Report::nameKey($name);
             if (isset($byId[$sameId])) {
                 $severalNames[$sameId] = true;
+                $first = $byId[$sameId];
+                if (explode("\t", $first)[0] !== $id && !isset($spellings["=$id"])) {
+                    $spellings["=$id"] = true;
+                    self::notice($result, 'sameId', $day, $first, $sent[$first], $key, $record);
+                }
             }
             $byId[$sameId] ??= $key;
-            if ($number !== null) {
-                $nameWithNumber[Report::nameKey($name)] ??= $key;
+            if ($number === null) {
+                $nameWithoutNumber[$nameKey] ??= $key;
             } else {
-                $nameWithoutNumber[Report::nameKey($name)] ??= $key;
+                $nameWithNumber[$nameKey] ??= $key;
+                [$long, $counterpart] = self::longNumber($number, $nameKey);
+                if ($long !== null && !isset($longNumbers[$long])) {
+                    $longNumbers[$long] = $key;
+                    if (isset($longNumbers[$counterpart])) {
+                        $first = $longNumbers[$counterpart];
+                        self::notice($result, 'sameName', $day, $first, $sent[$first], $key, $record);
+                    }
+                }
             }
             if ($state === '+' && self::withoutId($number, $id)) {
                 $newWithoutId ??= $key;
@@ -221,7 +254,8 @@ final class CostStore
             $sameId = self::sameId($number, $r['campaign_id']);
             $withoutId = self::withoutId($number, $r['campaign_id']);
             $nameKey = Report::nameKey($r['campaign_name']);
-            $sameName = $nameWithoutNumber[$nameKey] ?? ($number === null ? $nameWithNumber[$nameKey] ?? null : null);
+            $sameName = $nameWithoutNumber[$nameKey] ?? ($number === null ? $nameWithNumber[$nameKey] ?? null
+                : $longNumbers[self::longNumber($number, $nameKey)[1] ?? ''] ?? null);
             if (!$withoutId && isset($byId[$sameId])) {
                 $others[$sameId] = (isset($others[$sameId]) ? $others[$sameId] . "\n" : '') . "$old\n$record";
             } elseif ($sameName !== null) {
@@ -234,9 +268,10 @@ final class CostStore
         foreach ($others as $sameId => $stored) {
             $stored = array_chunk(explode("\n", $stored), 2);
             $key = $byId[$sameId];
+            $number = substr($sameId, 1);
             $isRename = $sameId[0] === '#' && count($stored) === 1 && !isset($severalNames[$sameId]) && $sent[$key][0] === '+'
-                && Input::cleanId(explode("\t", $stored[0][0])[0]) === explode("\t", $key)[0]
-                && !isset($rejectedNumbers['']) && !isset($rejectedNumbers[substr($sameId, 1)]);
+                && Input::cleanId($platform, explode("\t", $stored[0][0])[0]) === explode("\t", $key)[0]
+                && !array_intersect_key(["$day\t$number" => 1, "$day\t" => 1, "\t\t$number" => 1, "\t\t" => 1], $rejected);
             foreach ($stored as [$old, $record]) {
                 self::notice($result, $isRename ? 'renamed' : 'sameId', $day, $old, $record, $key, $sent[$key]);
             }
@@ -254,6 +289,21 @@ final class CostStore
     private static function sameId(?string $number, string $id): string
     {
         return $number === null ? '=' . $id : '#' . $number;
+    }
+
+    /**
+     * Excel keeps 15 digits of a number and fills the rest with zeros: 1234567890123456 becomes 1234567890123450.
+     * Returns a key for the campaign name and this number, and the key of its possible counterpart: the exact number
+     * for a rounded one and the other way round. Null for numbers with up to 15 digits.
+     */
+    private static function longNumber(string $number, string $nameKey): array
+    {
+        if (strlen($number) < 16) {
+            return [null, null];
+        }
+        $rounded = trim(substr($number, 15), '0') === '';
+        $group = strlen($number) . "\t" . substr($number, 0, 15) . "\t" . $nameKey;
+        return [($rounded ? '0' : '1') . $group, ($rounded ? '1' : '0') . $group];
     }
 
     /** An ID that only consists of replacement characters says nothing either, see Input::bmpOnly(). */

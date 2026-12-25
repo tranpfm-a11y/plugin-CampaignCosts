@@ -65,7 +65,8 @@ class API extends \Piwik\Plugin\API
                 }
                 yield ['row' => $index + 1, 'data' => Input::row(get_object_vars($item))];
             } catch (InvalidArgumentException $e) {
-                yield ['row' => $index + 1, 'reason' => $e->getMessage(), 'campaignId' => $item->campaignId ?? null];
+                yield ['row' => $index + 1, 'reason' => $e->getMessage(), 'date' => $item->date ?? null,
+                    'platform' => $item->platform ?? null, 'campaignId' => $item->campaignId ?? null];
             }
         }
     }
