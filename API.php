@@ -23,10 +23,9 @@ class API extends \Piwik\Plugin\API
      * Imports daily campaign costs. Send idSite, token_auth and rows as form fields in a POST body.
      * rows is a JSON array of at most 10,000 objects with date, platform, campaignId, campaignName,
      * cost, currency, clicks and impressions. A row with the same website, day, platform, campaign ID
-     * and campaign name replaces the stored values. Rows with a campaign ID also replace that campaign's
-     * values stored under other names for the same day, so send all names of one ID and day in one call.
-     * Platform "other", rows without a usable ID (empty, a placeholder such as "--" or "0", or shortened by a
-     * spreadsheet as in "1.23E+10") and calls with rejected rows keep every name. Requires Write access.
+     * and campaign name replaces the stored values. The row stored under an old name is only replaced after an
+     * unmistakable rename: numeric campaign ID of a named platform, exactly one other stored name and one new
+     * name for this ID and day. Everything else stays stored. Requires Write access.
      *
      * The JSON is read without Matomo's HTML sanitising (annotation below) and validated per row.
      * @unsanitized
@@ -34,8 +33,9 @@ class API extends \Piwik\Plugin\API
      * @param int $idSite
      * @param string $rows
      * @return array inserted, replaced, rejectedCount and rejected (one-based row and reason),
-     *               warningCount and warnings (accepted rows with an unusable campaign ID), keptNames (older
-     *               records of the same campaigns and days that stay because rows were rejected)
+     *               warningCount and warnings (stored rows whose campaign ID identifies no campaign), notices
+     *               (renamed: old names that were replaced; sameId, sameName, withoutId: stored rows that stay and
+     *               may count twice; repeated: rows with the key of an earlier row; each with count and examples)
      */
     public function importCosts($idSite, $rows)
     {
@@ -65,13 +65,14 @@ class API extends \Piwik\Plugin\API
                 }
                 yield ['row' => $index + 1, 'data' => Input::row(get_object_vars($item))];
             } catch (InvalidArgumentException $e) {
-                yield ['row' => $index + 1, 'reason' => $e->getMessage()];
+                yield ['row' => $index + 1, 'reason' => $e->getMessage(), 'campaignId' => $item->campaignId ?? null];
             }
         }
     }
 
     /**
-     * Deletes all costs of one platform in an inclusive date range. POST with token_auth in the body.
+     * Deletes the costs of all accounts and campaigns of one platform in an inclusive date range, no matter how
+     * they were imported. Have the complete data of these days ready first. POST with token_auth in the body.
      * Requires Write access.
      *
      * @param int $idSite

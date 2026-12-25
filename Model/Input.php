@@ -11,7 +11,12 @@ final class Input
     /** What people and tools write into an ID cell when there is no ID, in English and German. See idProblem(). */
     private const PLACEHOLDERS = 'n[./ ]{0,2}[av]|n/d|k[./] ?a|nan|nil|null|none|undefined|unknown|unbekannt|empty|leer'
         . '|tbd|true|false|wahr|falsch|error|fehler|not[ _](?:set|available)|nicht (?:gesetzt|verfügbar|vorhanden)'
-        . '|keine?(?: angabe| id)?|(?:no|ohne) id|loading|wird geladen|getting_data|daten_abrufen';
+        . '|keine?(?: angabe| id)?|(?:no|ohne) id|loading|wird geladen';
+
+    /** Error values of Excel and Google Sheets, in English and German. */
+    private const SPREADSHEET_ERRORS = '#(?:n/a|nv|(?:null|div/0|value|wert|ref|bezug|name|num|zahl|spill|überlauf|calc|kalk'
+        . '|field|feld|blocked|blockiert|connect|verbinden|busy|beschäftigt|unknown|unbekannt|python|error|fehler) ?[!?]'
+        . '|getting_data|daten_abrufen)';
 
     public static function site($value): int
     {
@@ -53,11 +58,47 @@ final class Input
         return preg_replace('/[\x{10000}-\x{10FFFF}]/u', "\u{FFFD}", $value);
     }
 
+    /** A number without the spaces and the apostrophe of a spreadsheet cell. Any other ID stays unchanged. */
+    public static function cleanId(string $id): string
+    {
+        $number = preg_replace(['/[\p{Z}\p{Cf}]+/u', "/^'/"], '', $id);
+        return preg_match('/^[0-9]+$/D', $number) === 1 ? $number : $id;
+    }
+
     /**
-     * Whether a campaign ID cannot identify one campaign: a placeholder such as "--", "0", "-1" or "n.a.", an
-     * error value of a spreadsheet ("#REF!", "#BEZUG!"), or an ID that a spreadsheet shortened to scientific
-     * notation ("1,23457E+10"). Several campaigns can share such a value, so it must never replace anything
-     * stored under another name. An empty ID is no problem. Only the whole ID counts, "NA-Winter" is a real one.
+     * The number of a campaign on its ad platform, without leading zeros. Null if the ID does not prove which
+     * campaign is meant. This is a positive list on purpose: no list of placeholders can ever be complete.
+     * Campaign IDs are positive integers at Google Ads (int64), Microsoft Advertising (long), Meta (numeric
+     * string), LinkedIn (integer, or a URN in its reports) and TikTok. The platform "other" can hold several ad
+     * networks whose IDs may collide.
+     */
+    public static function campaignNumber(string $platform, string $id): ?string
+    {
+        if ($platform === 'other') {
+            return null;
+        }
+        if ($platform === 'linkedin' && preg_match('/^urn:li:sponsoredCampaign:([0-9]+)$/D', $id, $urn) === 1) {
+            $id = $urn[1];
+        }
+        return preg_match('/^0*([1-9][0-9]*)$/D', self::cleanId($id), $number) === 1 ? $number[1] : null;
+    }
+
+    /**
+     * Why an ID identifies no campaign, for a message. An empty ID needs none, and "other" has no known format.
+     *
+     * @return string|null 'placeholder', 'shortened', 'text' or null
+     */
+    public static function idWarning(string $platform, string $id): ?string
+    {
+        return self::idProblem($id)
+            ?? ($id !== '' && $platform !== 'other' && self::campaignNumber($platform, $id) === null ? 'text' : null);
+    }
+
+    /**
+     * Known values that say "no ID": a placeholder such as "--", "0", "-1" or "n.a.", an error value of a
+     * spreadsheet ("#REF!", "#BEZUG!"), or an ID that a spreadsheet shortened to scientific notation
+     * ("1,23457E+10"). Used for messages and to keep campaigns apart in the report. What an import may replace
+     * depends on campaignNumber() alone. Only the whole ID counts, "NA-Winter" is no placeholder.
      *
      * @return string|null 'placeholder', 'shortened' or null
      */
@@ -71,16 +112,15 @@ final class Input
         if (preg_match('~^\d+(?:[.,]\d+)?(?:E| ?E ?\+ ?)\d+$~iDu', $id) === 1) {
             return 'shortened';
         }
-        $empty = '[\W_0]*'; // only punctuation and zeros
+        $empty = '[\W_]*|\W*[-\x{2010}-\x{2015}\x{2212}]?0+(?:[.,]0+)*\W*'; // only punctuation, or zero
         $minusOne = '[-\x{2010}-\x{2015}\x{2212}] ?1(?:[.,]0+)?';
-        $spreadsheetError = '#[¡¿]?[\p{L}0/_ ]+[!?]';
         $word = '[\W_]*(?:' . self::PLACEHOLDERS . ')[\W_]*';
-        return preg_match("~^(?:$empty|$minusOne|$spreadsheetError|$word)$~iDu", $id) === 1 ? 'placeholder' : null;
+        return preg_match("~^(?:$empty|$minusOne|" . self::SPREADSHEET_ERRORS . "|$word)$~iDu", $id) === 1 ? 'placeholder' : null;
     }
 
     /**
-     * Whether the ID stands for one campaign. Otherwise only the name tells campaigns apart. An ID with a
-     * replacement character can come from several IDs, see bmpOnly().
+     * Whether the report may treat the ID as one campaign. Otherwise only the name tells campaigns apart. An ID
+     * with a replacement character can come from several IDs, see bmpOnly().
      */
     public static function usableId(string $id): bool
     {
@@ -139,7 +179,7 @@ final class Input
         return [
             'date' => self::date($row['date'] ?? null),
             'platform' => self::platform($row['platform'] ?? null),
-            'campaignId' => self::label(is_int($id) ? (string) $id : $id, 'campaignId', 64, false),
+            'campaignId' => self::cleanId(self::label(is_int($id) ? (string) $id : $id, 'campaignId', 64, false)),
             'campaignName' => self::label($row['campaignName'] ?? null, 'campaignName', 255, true),
             'currency' => $row['currency'],
             'cost' => (string) $amount,

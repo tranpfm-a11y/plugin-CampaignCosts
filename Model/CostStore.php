@@ -9,13 +9,17 @@ use Throwable;
 
 final class CostStore
 {
+    /** Most examples per kind of notice. */
+    private const EXAMPLES = 5;
+
     private const WARNINGS = [
-        'placeholder' => 'campaignId: this is a placeholder, not an ID. The row was stored, but it replaced nothing '
-            . 'stored under other names. Send the real ID or leave it empty. Before you send real IDs for days that '
-            . 'are stored without them, delete these days, otherwise their costs count twice.',
+        'placeholder' => 'campaignId: this is a placeholder, not an ID. The row replaces only a stored row with the same '
+            . 'value and campaign name. Send the real ID or leave it empty.',
         'shortened' => 'campaignId: a spreadsheet shortened this ID (scientific notation) and digits are lost. The row '
-            . 'was stored, but it replaced nothing stored under other names. Format the ID column as text before the '
+            . 'replaces only a stored row with the same value and campaign name. Format the ID column as text before the '
             . 'IDs are entered or loaded, or use the original export of the ad platform.',
+        'text' => 'campaignId: the campaign IDs of this platform are numbers. The row replaces only a stored row with the '
+            . 'same value and campaign name.',
     ];
 
     private string $table;
@@ -44,87 +48,122 @@ final class CostStore
         }
     }
 
+    /**
+     * Stores the rows and never removes costs silently that it does not clearly replace itself. A row replaces the
+     * stored row with the same website, day, platform, campaign ID and campaign name. Another stored name is only
+     * replaced after an unmistakable rename, see compareDay(). Everything else stays, and the notices of the
+     * result list what may count twice.
+     */
     public function import(int $site, iterable $entries, string $source, bool $listErrors = true): array
     {
-        // Installations still on the 3-byte "utf8" connection charset cannot store emoji and
-        // other characters outside the Basic Multilingual Plane. Replace them instead of failing.
-        $bmpOnly = stripos((string) (new Settings())->getUsedCharset(), 'utf8mb4') !== 0;
-        return $this->mutate($site, function () use ($site, $entries, $source, $listErrors, $bmpOnly) {
-            $result = ['inserted' => 0, 'replaced' => 0, 'rejectedCount' => 0, 'keptNames' => 0, 'rejected' => [],
-                'warningCount' => 0, 'warnings' => []];
-            $batch = [];
-            $renames = ['written' => [], 'candidates' => [], 'inserted' => [], 'unclear' => []];
-            foreach ($entries as $entry) {
-                if (isset($entry['reason'])) {
-                    ++$result['rejectedCount'];
-                    if ($listErrors) {
-                        $result['rejected'][] = ['row' => $entry['row'], 'reason' => $entry['reason']];
-                    }
-                    continue;
-                }
-                $data = $entry['data'];
-                $problem = Input::idProblem($data['campaignId']);
-                if ($problem !== null) {
-                    ++$result['warningCount'];
-                    if ($listErrors) {
-                        $result['warnings'][] = ['row' => $entry['row'], 'reason' => self::WARNINGS[$problem]];
-                    }
-                }
-                if ($bmpOnly) {
-                    $data['campaignId'] = Input::bmpOnly($data['campaignId']);
-                    $data['campaignName'] = Input::bmpOnly($data['campaignName']);
-                }
-                $batch[] = $data;
-                if (count($batch) === 200) {
-                    $this->writeBatch($site, $source, $batch, $result, $renames);
-                    $batch = [];
-                }
-            }
-            if ($batch) {
-                $this->writeBatch($site, $source, $batch, $result, $renames);
-            }
-            // A rejected row may be another name of the same campaign. Then nothing proves a name is outdated.
-            // Report how many stayed: if they are outdated, their costs count twice.
-            if ($result['rejectedCount']) {
-                $result['keptNames'] = array_sum(array_map('count', self::oldNames($renames)));
-            } else {
-                $this->removeOldNames($site, $renames, $result);
-            }
-            return $result;
-        });
+        return $this->mutate($site, fn () => $this->run($site, $entries, $source, $listErrors));
     }
 
-    private function writeBatch(int $site, string $source, array $rows, array &$result, array &$renames): void
+    /** What import() would do with these rows now, without writing. $each receives every checked entry. */
+    public function preview(int $site, iterable $entries, ?callable $each = null): array
+    {
+        return $this->run($site, $entries, null, false, $each);
+    }
+
+    private function run(int $site, iterable $entries, ?string $source, bool $listErrors, ?callable $each = null): array
+    {
+        // Installations still on the 3-byte "utf8" connection charset cannot store emoji and other characters
+        // outside the Basic Multilingual Plane. Names get a replacement character, their hash keeps them apart.
+        $bmpOnly = stripos((string) (new Settings())->getUsedCharset(), 'utf8mb4') !== 0;
+        $result = ['inserted' => 0, 'replaced' => 0, 'rejectedCount' => 0, 'rejected' => [], 'warningCount' => 0,
+            'warnings' => [], 'notices' => array_fill_keys(['renamed', 'sameId', 'sameName', 'withoutId', 'repeated'],
+                ['count' => 0, 'examples' => []])];
+        $batch = [];
+        $sent = [];
+        $rejectedNumbers = [];
+        foreach ($entries as $entry) {
+            if ($bmpOnly && isset($entry['data']) && Input::bmpOnly($entry['data']['campaignId']) !== $entry['data']['campaignId']) {
+                $entry = ['row' => $entry['row'], 'campaignId' => $entry['data']['campaignId'],
+                    'sample' => implode(' · ', array_map('strval', $entry['data'])), 'reason' => 'campaignId: this Matomo '
+                        . 'database cannot store emoji and other characters outside the Basic Multilingual Plane. '
+                        . 'Different IDs would become equal. Remove them from the ID or convert the database to utf8mb4.'];
+            }
+            $problem = isset($entry['data']) ? Input::idWarning($entry['data']['platform'], $entry['data']['campaignId']) : null;
+            if ($each !== null) {
+                $each($entry + ($problem === null ? [] : ['idProblem' => $problem]));
+            }
+            if (isset($entry['reason'])) {
+                ++$result['rejectedCount'];
+                if ($listErrors) {
+                    $result['rejected'][] = ['row' => $entry['row'], 'reason' => $entry['reason']];
+                }
+                // It may be another name of the same campaign. Without a readable ID, of any campaign ('').
+                $id = $entry['campaignId'] ?? '';
+                $rejectedNumbers[(is_int($id) || is_string($id) ? Input::campaignNumber('', (string) $id) : null) ?? ''] = true;
+                continue;
+            }
+            if ($problem !== null) {
+                ++$result['warningCount'];
+                if ($listErrors) {
+                    $result['warnings'][] = ['row' => $entry['row'], 'reason' => self::WARNINGS[$problem]];
+                }
+            }
+            $data = $entry['data'];
+            $data['nameHash'] = sha1($data['campaignName']);
+            if ($bmpOnly) {
+                $data['campaignName'] = Input::bmpOnly($data['campaignName']);
+            }
+            $batch[] = $data;
+            if (count($batch) === 200) {
+                $this->runBatch($site, $source, $batch, $result, $sent);
+                $batch = [];
+            }
+        }
+        if ($batch) {
+            $this->runBatch($site, $source, $batch, $result, $sent);
+        }
+        foreach ($sent as $day => $records) {
+            $renamed = $this->compareDay($site, $day, $records, $rejectedNumbers, $result);
+            foreach (array_chunk($source === null ? [] : $renamed, 200) as $chunk) {
+                $keys = implode(',', array_fill(0, count($chunk), '(?,?,?,?)'));
+                $values = array_map(fn ($key) => explode("\t", $day . "\t" . $key), $chunk);
+                Db::query("DELETE FROM `$this->table` WHERE idsite = ? AND (`date`,platform,campaign_id,name_hash) IN ($keys)",
+                    array_merge([$site], ...$values));
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Counts new and replaced rows and writes them, except in a preview ($source is null). $sent remembers every
+     * row per day and platform by "ID, name hash", with '+' (new) or '=' (stored before), currency, cost and name.
+     * These are strings, not arrays, because one file can have 80,000 rows. No part contains a control character,
+     * see Input::label().
+     */
+    private function runBatch(int $site, ?string $source, array $rows, array &$result, array &$sent): void
     {
         $lookup = [$site];
         $values = [];
         foreach ($rows as $r) {
-            $hash = sha1($r['campaignName']);
-            array_push($lookup, $r['date'], $r['platform'], $r['campaignId'], $hash);
-            array_push($values, $site, $r['date'], $r['platform'], $r['campaignId'], $hash, $r['campaignName'],
+            array_push($lookup, $r['date'], $r['platform'], $r['campaignId'], $r['nameHash']);
+            array_push($values, $site, $r['date'], $r['platform'], $r['campaignId'], $r['nameHash'], $r['campaignName'],
                 $r['currency'], $r['cost'], $r['clicks'], $r['impressions'], $source);
         }
         $keys = implode(',', array_fill(0, count($rows), '(?,?,?,?)'));
         $existing = Db::fetchAll("SELECT `date`, platform, campaign_id, name_hash FROM `$this->table`
             WHERE idsite = ? AND (`date`,platform,campaign_id,name_hash) IN ($keys)", $lookup);
-        $seen = [];
+        $stored = [];
         foreach ($existing as $r) {
-            $seen[serialize([$r['date'], $r['platform'], $r['campaign_id'], $r['name_hash']])] = true;
+            $stored["$r[date]\t$r[platform]\t$r[campaign_id]\t$r[name_hash]"] = true;
         }
-        $this->findOldNames($site, $rows, $renames);
         foreach ($rows as $r) {
-            $hash = sha1($r['campaignName']);
-            $key = serialize([$r['date'], $r['platform'], $r['campaignId'], $hash]);
-            $group = self::campaignDay($r);
-            if (!isset($seen[$key])) {
-                ++$result['inserted'];
-                if (isset($renames['candidates'][$group])) {
-                    $renames['inserted'][$group] = ($renames['inserted'][$group] ?? 0) + 1;
-                }
-            } else {
-                ++$result['replaced'];
+            $day = "$r[date]\t$r[platform]";
+            $key = "$r[campaignId]\t$r[nameHash]";
+            $earlier = $sent[$day][$key] ?? null;
+            $state = $earlier[0] ?? (isset($stored["$day\t$key"]) ? '=' : '+');
+            $sent[$day][$key] = "$state\t$r[currency]\t$r[cost]\t$r[campaignName]";
+            ++$result[$earlier === null && $state === '+' ? 'inserted' : 'replaced'];
+            if ($earlier !== null) {
+                self::notice($result, 'repeated', $day, $key, $earlier, $key, $sent[$day][$key]);
             }
-            $seen[$key] = true;
+        }
+        if ($source === null) {
+            return;
         }
         $slots = implode(',', array_fill(0, count($rows), '(?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())'));
         Db::query("INSERT INTO `$this->table`
@@ -134,117 +173,113 @@ final class CostStore
     }
 
     /**
-     * Key of all records that mean the same campaign on one day. A usable ID identifies it under every name.
-     * A placeholder says as little as an empty ID, so without an ID the name identifies it under every
-     * placeholder. Empty if only the exact record is certain: "other" can hold several ad networks whose IDs
-     * may collide, and shortened IDs or replaced characters (see Input) can stand for different campaigns.
+     * Compares the stored rows of one day and platform with the rows of this import and adds the notices. Every
+     * stored row that the import does not contain counts at most once:
+     * - renamed: replaced. Ad platforms report past days under the current campaign name. This is only certain with
+     *   a campaign number, exactly one other stored name and one name in the import that was not stored before.
+     *   Several names of one number can be intended, for example an additional fee.
+     * - sameId: kept, although the import contains the same ID under another name.
+     * - sameName: kept, although the import contains the same name and at least one of the two has no campaign
+     *   number. Two different numbers are two campaigns.
+     * - withoutId: kept, has no ID, and the import adds a new name without an ID. It may be the old name.
+     *
+     * @return string[] keys (ID, name hash) of the rows with an old name
      */
-    private static function campaignDay(array $row): string
+    private function compareDay(int $site, string $day, array $sent, array $rejectedNumbers, array &$result): array
     {
-        // None of the parts can contain a tab, see Input.
-        $day = $row['date'] . "\t" . $row['platform'] . "\t";
-        if ($row['platform'] === 'other') {
-            return '';
+        [$date, $platform] = explode("\t", $day);
+        $byId = $severalNames = $nameWithNumber = $nameWithoutNumber = [];
+        $newWithoutId = null;
+        foreach ($sent as $key => $record) {
+            [$id] = explode("\t", $key);
+            [$state, , , $name] = explode("\t", $record);
+            $number = Input::campaignNumber($platform, $id);
+            $sameId = self::sameId($number, $id);
+            if (isset($byId[$sameId])) {
+                $severalNames[$sameId] = true;
+            }
+            $byId[$sameId] ??= $key;
+            if ($number !== null) {
+                $nameWithNumber[Report::nameKey($name)] ??= $key;
+            } else {
+                $nameWithoutNumber[Report::nameKey($name)] ??= $key;
+            }
+            if ($state === '+' && self::withoutId($number, $id)) {
+                $newWithoutId ??= $key;
+            }
         }
-        if (Input::usableId($row['campaignId'])) {
-            return $day . $row['campaignId'];
-        }
-        return self::withoutId($row['campaignId']) && !str_contains($row['campaignName'], "\u{FFFD}")
-            ? $day . "\t" . sha1($row['campaignName']) : '';
-    }
-
-    private static function withoutId(string $id): bool
-    {
-        return $id === '' || Input::idProblem($id) === 'placeholder';
-    }
-
-    /**
-     * Ad platforms can report past days under a campaign's current name, and a corrected file can have an empty
-     * ID instead of a placeholder. Collects the records stored before this import for the campaigns and days in
-     * the batch: other names of an ID, other placeholders of a name. A record that this import sends itself, in
-     * this or another batch, is not an old one. Each ID and day is read once, before its first row is written.
-     */
-    private function findOldNames(int $site, array $rows, array &$renames): void
-    {
-        $days = [];
-        $sameName = [];
-        foreach ($rows as $r) {
-            $day = self::campaignDay($r);
-            if ($day === '') {
+        $others = [];
+        $rows = Db::query("SELECT campaign_id, name_hash, campaign_name, currency, cost FROM `$this->table`
+            WHERE idsite = ? AND `date` = ? AND platform = ?", [$site, $date, $platform]);
+        while ($r = $rows->fetch()) {
+            $old = "$r[campaign_id]\t$r[name_hash]";
+            if (isset($sent[$old])) {
                 continue;
             }
-            $hash = sha1($r['campaignName']);
-            if (self::withoutId($r['campaignId'])) {
-                $renames['written'][$day][$r['campaignId']] = true;
-                foreach ($renames['withoutId'] ??= $this->storedPlaceholders($site) as $id) {
-                    if ($id !== $r['campaignId']) {
-                        $sameName[] = [$r['date'], $r['platform'], $id, $hash];
-                    }
-                }
-                continue;
-            }
-            if (!isset($renames['written'][$day])) {
-                $days[$day] = [$r['date'], $r['platform'], $r['campaignId']];
-            }
-            // Two names that differ only in replaced characters end up as one record. Keep the old names then.
-            if (isset($renames['written'][$day][$hash]) && str_contains($r['campaignName'], "\u{FFFD}")) {
-                $renames['unclear'][$day] = true;
-            }
-            $renames['written'][$day][$hash] = true;
-        }
-        if ($days) {
-            $keys = implode(',', array_fill(0, count($days), '(?,?,?)'));
-            $stored = Db::fetchAll("SELECT `date`, platform, campaign_id, name_hash FROM `$this->table`
-                WHERE idsite = ? AND (`date`,platform,campaign_id) IN ($keys)", array_merge([$site], ...array_values($days)));
-            foreach ($stored as $r) {
-                $record = [$r['date'], $r['platform'], $r['campaign_id'], $r['name_hash']];
-                $renames['candidates'][implode("\t", array_slice($record, 0, 3))][$r['name_hash']] = $record;
+            $record = "=\t$r[currency]\t$r[cost]\t$r[campaign_name]";
+            $number = Input::campaignNumber($platform, $r['campaign_id']);
+            $sameId = self::sameId($number, $r['campaign_id']);
+            $withoutId = self::withoutId($number, $r['campaign_id']);
+            $nameKey = Report::nameKey($r['campaign_name']);
+            $sameName = $nameWithoutNumber[$nameKey] ?? ($number === null ? $nameWithNumber[$nameKey] ?? null : null);
+            if (!$withoutId && isset($byId[$sameId])) {
+                $others[$sameId] = (isset($others[$sameId]) ? $others[$sameId] . "\n" : '') . "$old\n$record";
+            } elseif ($sameName !== null) {
+                self::notice($result, 'sameName', $day, $old, $record, $sameName, $sent[$sameName]);
+            } elseif ($withoutId && $newWithoutId !== null) {
+                self::notice($result, 'withoutId', $day, $old, $record, $newWithoutId, $sent[$newWithoutId]);
             }
         }
-        foreach (array_chunk($sameName, 200) as $chunk) {
-            $keys = implode(',', array_fill(0, count($chunk), '(?,?,?,?)'));
-            $stored = Db::fetchAll("SELECT `date`, platform, campaign_id, name_hash FROM `$this->table`
-                WHERE idsite = ? AND (`date`,platform,campaign_id,name_hash) IN ($keys)", array_merge([$site], ...$chunk));
-            foreach ($stored as $r) {
-                $record = [$r['date'], $r['platform'], $r['campaign_id'], $r['name_hash']];
-                $renames['candidates']["$record[0]\t$record[1]\t\t$record[3]"][$r['campaign_id']] = $record;
+        $renamed = [];
+        foreach ($others as $sameId => $stored) {
+            $stored = array_chunk(explode("\n", $stored), 2);
+            $key = $byId[$sameId];
+            $isRename = $sameId[0] === '#' && count($stored) === 1 && !isset($severalNames[$sameId]) && $sent[$key][0] === '+'
+                && Input::cleanId(explode("\t", $stored[0][0])[0]) === explode("\t", $key)[0]
+                && !isset($rejectedNumbers['']) && !isset($rejectedNumbers[substr($sameId, 1)]);
+            foreach ($stored as [$old, $record]) {
+                self::notice($result, $isRename ? 'renamed' : 'sameId', $day, $old, $record, $key, $sent[$key]);
+            }
+            if ($isRename) {
+                $renamed[] = $stored[0][0];
+                // The new name takes the place of the old one, it is no additional row.
+                --$result['inserted'];
+                ++$result['replaced'];
             }
         }
+        return $renamed;
     }
 
-    /** All values of this website that say "no ID", usually only the empty one. */
-    private function storedPlaceholders(int $site): array
+    /** Key for all spellings of one ID: '#' and the campaign number, or '=' and the exact text. */
+    private static function sameId(?string $number, string $id): string
     {
-        $ids = Db::fetchAll("SELECT DISTINCT campaign_id FROM `$this->table` WHERE idsite = ?", [$site]);
-        return array_values(array_filter(array_column($ids, 'campaign_id'), [self::class, 'withoutId']));
+        return $number === null ? '=' . $id : '#' . $number;
     }
 
-    /** The stored records per campaign and day that no batch of this import contains. */
-    private static function oldNames(array $renames): array
+    /** An ID that only consists of replacement characters says nothing either, see Input::bmpOnly(). */
+    private static function withoutId(?string $number, string $id): bool
     {
-        $old = [];
-        foreach (array_diff_key($renames['candidates'], $renames['unclear']) as $day => $hashes) {
-            $old[$day] = array_diff_key($hashes, $renames['written'][$day]);
-        }
-        return $old;
+        return $number === null && !Input::usableId(str_replace("\u{FFFD}", '', $id));
     }
 
-    /** Removes the old names after all batches are written, in the same transaction. */
-    private function removeOldNames(int $site, array $renames, array &$result): void
+    /** Adds one stored row and the row of the import it is compared with. Keys and records as in runBatch(). */
+    private static function notice(array &$result, string $kind, string $day, string $old, string $record, string $newKey, string $newRecord): void
     {
-        $old = [];
-        foreach (self::oldNames($renames) as $day => $records) {
-            array_push($old, ...array_values($records));
-            // A new name that takes the place of an old one is a replacement, not an additional record.
-            $moved = min(count($records), $renames['inserted'][$day] ?? 0);
-            $result['inserted'] -= $moved;
-            $result['replaced'] += $moved;
+        $notice = &$result['notices'][$kind];
+        if (++$notice['count'] > self::EXAMPLES) {
+            return;
         }
-        foreach (array_chunk($old, 200) as $chunk) {
-            $keys = implode(',', array_fill(0, count($chunk), '(?,?,?,?)'));
-            Db::query("DELETE FROM `$this->table` WHERE idsite = ? AND (`date`,platform,campaign_id,name_hash) IN ($keys)",
-                array_merge([$site], ...$chunk));
+        [$date, $platform] = explode("\t", $day);
+        $example = ['date' => $date, 'platform' => $platform];
+        foreach ([[$old, $record, ''], [$newKey, $newRecord, 'new']] as [$key, $values, $prefix]) {
+            [, $currency, $cost, $name] = explode("\t", $values);
+            // DECIMAL(14,4) returns 40.0000 for 40.
+            $cost = str_contains($cost, '.') ? rtrim(rtrim($cost, '0'), '.') : $cost;
+            foreach (['campaignId' => explode("\t", $key)[0], 'campaignName' => $name, 'cost' => $cost, 'currency' => $currency] as $field => $value) {
+                $example[$prefix === '' ? $field : $prefix . ucfirst($field)] = $value;
+            }
         }
+        $notice['examples'][] = $example;
     }
 
     public function delete(int $site, string $platform, string $from, string $to): int

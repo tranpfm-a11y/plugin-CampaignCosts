@@ -78,10 +78,7 @@ class Controller extends ControllerAdmin
         if ($result['warningCount']) {
             $message .= ' ' . Piwik::translate('CampaignCosts_ImportedUnusableIds', [$result['warningCount']]);
         }
-        if ($result['keptNames']) {
-            $message .= ' ' . Piwik::translate('CampaignCosts_ImportedKeptNames', [$result['keptNames']]);
-        }
-        return $this->adminPage($site, $message);
+        return $this->adminPage($site, $message, null, null, null, $result['notices']);
     }
 
     public function delete()
@@ -136,7 +133,7 @@ class Controller extends ControllerAdmin
     }
 
     private function adminPage(int $site, ?string $message = null, ?string $error = null, ?string $csv = null,
-        ?string $token = null)
+        ?string $token = null, array $notices = [])
     {
         $page = 1;
         if ($csv === null) {
@@ -145,25 +142,26 @@ class Controller extends ControllerAdmin
             $token = $pending['token'] ?? null;
             $page = max(1, Request::fromRequest()->getIntegerParameter('previewPage', 1));
         }
+        $store = new CostStore();
         $preview = [];
         $valid = $rejected = 0;
-        $idProblems = ['shortened' => 0, 'placeholder' => 0];
+        $idProblems = ['shortened' => 0, 'placeholder' => 0, 'text' => 0];
         if ($csv !== null) {
-            foreach (Csv::entries($csv) as $entry) {
-                $problem = isset($entry['data']) ? Input::idProblem($entry['data']['campaignId']) : null;
-                if ($problem !== null) {
-                    ++$idProblems[$problem];
-                    $entry['idProblem'] = $problem;
-                }
-                if (intdiv($valid + $rejected, self::PAGE_SIZE) + 1 === $page) {
-                    $preview[] = $entry;
-                }
-                if (isset($entry['reason'])) {
-                    ++$rejected;
-                } else {
-                    ++$valid;
-                }
-            }
+            $result = $store->preview($site, Csv::entries($csv),
+                function (array $entry) use (&$preview, &$valid, &$rejected, &$idProblems, $page) {
+                    if (intdiv($valid + $rejected, self::PAGE_SIZE) + 1 === $page) {
+                        $preview[] = $entry;
+                    }
+                    if (isset($entry['idProblem'])) {
+                        ++$idProblems[$entry['idProblem']];
+                    }
+                    if (isset($entry['reason'])) {
+                        ++$rejected;
+                    } else {
+                        ++$valid;
+                    }
+                });
+            $notices = $result['notices'];
         }
         $view = new View('@CampaignCosts/manage');
         $this->setBasicVariablesView($view);
@@ -171,12 +169,13 @@ class Controller extends ControllerAdmin
         $view->message = $message;
         $view->error = $error;
         $view->nonce = Nonce::getNonce('CampaignCosts.manage.' . $site);
-        $view->intervals = (new CostStore())->intervals($site);
+        $view->intervals = $store->intervals($site);
         $view->preview = $preview;
         $view->previewToken = $token;
         $view->valid = $valid;
         $view->rejected = $rejected;
         $view->idProblems = $idProblems;
+        $view->notices = $notices;
         $view->page = $page;
         $view->pages = (int) ceil(($valid + $rejected) / self::PAGE_SIZE);
         return $view->render();

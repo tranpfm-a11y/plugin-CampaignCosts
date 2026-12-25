@@ -45,8 +45,8 @@ function costFromMicros(value) {
 
 // Kept in each file so it can be pasted directly into the account editor.
 function checkSettings() {
-    // A copied token often has a space at the end. Matomo would refuse it, and the log could not hide it.
-    if (typeof TOKEN_AUTH === 'string') TOKEN_AUTH = TOKEN_AUTH.trim();
+    // A copied token often contains a space, a line break or an invisible character. Matomo would refuse it.
+    if (typeof TOKEN_AUTH === 'string') TOKEN_AUTH = TOKEN_AUTH.replace(/[\s\u200B-\u200D\u2060\uFEFF]+/g, '');
     if (!/^https:\/\/[^/?#@\s]+(?:\/[^?#\s]*)?$/.test(MATOMO_URL) ||
         !/^[1-9]\d*$/.test(String(ID_SITE)) || !TOKEN_AUTH || TOKEN_AUTH === 'REPLACE_WITH_WRITE_TOKEN') {
         throw new Error('Set MATOMO_URL (HTTPS installation directory), ID_SITE and TOKEN_AUTH.');
@@ -72,17 +72,58 @@ function sendBatch(rows) {
         followRedirects: false, muteHttpExceptions: true
     });
     var status = response.getResponseCode();
-    var body = response.getContentText();
     var result = null;
     try {
-        result = JSON.parse(body);
+        result = JSON.parse(response.getContentText());
     } catch (e) {
         result = null;
     }
     if (status < 200 || status >= 300 || !result || result.result === 'error' || !Array.isArray(result.rejected) ||
         result.rejected.length || Number(result.inserted) + Number(result.replaced) !== rows.length) {
-        Logger.log('CampaignCosts HTTP ' + status + ': ' + body.split(TOKEN_AUTH).join('[redacted]').slice(0, 2000));
+        Logger.log('CampaignCosts HTTP ' + status + ': ' + failureReason(result, rows.length));
         throw new Error('CampaignCosts did not accept the complete batch (HTTP ' + status + '). See the log.');
     }
-    Logger.log('CampaignCosts HTTP ' + status + ': ' + result.inserted + ' inserted, ' + result.replaced + ' replaced.');
+    Logger.log('CampaignCosts HTTP ' + status + ': ' + result.inserted + ' inserted, ' + result.replaced + ' replaced.' +
+        noticeSummary(result));
+}
+
+// Never log the raw response: an error page of a server, proxy or firewall can repeat the request with the token.
+function failureReason(result, expected) {
+    if (result && result.result === 'error') return safeText(result.message);
+    if (!result || !Array.isArray(result.rejected)) {
+        return 'the response is no answer of the plugin. Check MATOMO_URL, redirects, the firewall and the Matomo server log.';
+    }
+    if (!result.rejected.length) {
+        return (Number(result.inserted) + Number(result.replaced)) + ' of ' + expected + ' rows stored.';
+    }
+    return result.rejected.length + ' rows rejected.' + result.rejected.slice(0, 3).map(function (row) {
+        return ' Row ' + Number(row.row) + ': ' + safeText(row.reason).replace(/\.$/, '') + '.';
+    }).join('');
+}
+
+function safeText(text) {
+    return String(text).split(TOKEN_AUTH).join('[redacted]').replace(/[0-9a-f]{32,}/gi, '[redacted]').slice(0, 300);
+}
+
+function noticeSummary(result) {
+    // Plugin versions before 5.0.7 and 6.0.7 send no notices.
+    var notices = result.notices || {};
+    var count = function (kinds) {
+        var sum = 0;
+        var example = null;
+        kinds.forEach(function (kind) {
+            if (!notices[kind] || !notices[kind].count) return;
+            sum += Number(notices[kind].count);
+            example = example || (notices[kind].examples || [])[0];
+        });
+        return {sum: sum, example: example ? ', for example ' + safeText(example.date + ', campaign ID ' + (example.campaignId || '-')) : ''};
+    };
+    var renamed = count(['renamed']);
+    var kept = count(['sameId', 'sameName', 'withoutId']);
+    var repeated = count(['repeated']);
+    return (result.warningCount ? ' ' + Number(result.warningCount) + ' rows have no campaign ID that identifies a campaign.' : '') +
+        (renamed.sum ? ' ' + renamed.sum + ' rows stored under an old name were replaced' + renamed.example + '.' : '') +
+        (kept.sum ? ' ' + kept.sum + ' stored rows stay and may count twice' + kept.example +
+            '. See "Costs that may count twice" in the documentation of the plugin.' : '') +
+        (repeated.sum ? ' ' + repeated.sum + ' rows repeat another row of this batch.' : '');
 }

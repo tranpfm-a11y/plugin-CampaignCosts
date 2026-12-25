@@ -1,6 +1,6 @@
 # CampaignCosts documentation
 
-> **Beta.** The plugin was tested in Docker on Matomo 5.14 and 6.0 (43 end-to-end checks, PHPUnit). The Google Ads and Microsoft Advertising (Bing Ads) scripts have so far only been tested against simulated platform APIs. Please report problems as a [GitHub issue](https://github.com/tranpfm-a11y/plugin-CampaignCosts/issues).
+> **Beta.** The plugin was tested in Docker on Matomo 5.14 and 6.0 (end-to-end checks and PHPUnit). The Google Ads and Microsoft Advertising (Bing Ads) scripts have so far only been tested against simulated platform APIs. Please report problems as a [GitHub issue](https://github.com/tranpfm-a11y/plugin-CampaignCosts/issues).
 
 CampaignCosts brings advertising spend into Matomo. You get spend, clicks, CPC, CPA, ROAS and cost as a share of revenue next to the visits, conversions and revenue Matomo already measures for each campaign.
 
@@ -39,7 +39,7 @@ CampaignCosts brings advertising spend into Matomo. You get spend, clicks, CPC, 
 4. Click **Authorize** and select all checkboxes on Google's consent screen; according to Google, scripts fail otherwise. Then click **Preview**. The preview already sends the costs to Matomo: Google only holds back changes to the ad account, and the script does not check for preview mode. A later run replaces the same days. The log shows how many records Matomo inserted or replaced. If Matomo rejects records, the script stops and the log shows the reason.
 5. If the preview looks right, schedule the script **daily**. Each run sends daily totals for the previous 30 completed days, so changes within these 30 days, including a new campaign name, are picked up by the next run that ends without an error.
 
-The script reads all campaign types and sends only campaign totals per day: date, campaign ID and name, cost, currency, clicks and impressions. No personal data. The token travels in the POST body, never in the URL, and is masked in the log.
+The script reads all campaign types and sends only campaign totals per day: date, campaign ID and name, cost, currency, clicks and impressions. No personal data. The token travels in the POST body, never in the URL, and the log contains no raw responses.
 
 The script first reads all rows and only then sends them to Matomo, in batches of 250 rows. If reading fails, nothing is sent. If a later batch fails, the batches sent before it stay in Matomo, so single days can be incomplete until the next complete run. Each run sends the previous 30 completed days again and replaces the records already stored. Fix the cause shown in the log and run the script again.
 
@@ -53,7 +53,8 @@ The script first reads all 30 days of all campaigns and checks for each day that
 
 1. Open **Administration → Websites → Campaign costs** for the website. Users without an Admin role see the section as **Measurables**.
 2. Choose a UTF-8 CSV file of up to 5 MiB. You first see a preview with every accepted and rejected row and the reason. Then import the valid rows.
-3. The same page lists imported date ranges and lets you delete them.
+   The preview also shows which stored records the import replaces after a rename and which ones stay and may count twice.
+3. The same page lists imported date ranges and lets you delete days. This removes the costs of all accounts of the platform on these days, so have complete exports ready first (see "Costs that may count twice").
 
 All eight columns are required (German or English headers; spaces, `_` and `-` in headers are ignored), comma, semicolon or tab as delimiter:
 
@@ -61,7 +62,7 @@ All eight columns are required (German or English headers; spaces, `_` and `-` i
 | --- | --- | --- |
 | date | Datum | `2026-11-30` or `30.11.2026` |
 | platform | Plattform | `google_ads`, `microsoft_ads`, `meta`, `linkedin`, `tiktok`, `other` |
-| campaign_id | Kampagnen-ID | `007` (may be empty, no placeholder such as `--`, `0` or `n.a.`) |
+| campaign_id | Kampagnen-ID | `21234567890` (the number from the ad platform; may be empty, no placeholder such as `--` or `n.a.`) |
 | campaign_name | Kampagnenname | `Winter` |
 | cost | Kosten | `1.234,50` or `1234.50` |
 | currency | Währung | `EUR` |
@@ -73,9 +74,9 @@ Datum;Plattform;Kampagnen-ID;Kampagnenname;Kosten;Währung;Klicks;Impressionen
 30.11.2026;meta;;Winter;1.234,50;EUR;100;12.345
 ```
 
-**Excel and campaign IDs:** Excel can show a long ID as `1.23457E+10` and save it like that in a CSV. The digits are then lost, and different campaigns can get the same shortened ID. Upload the original export of the ad platform, or load it in Excel with **Data → From Text/CSV** and set the ID column to **Text**. If you enter IDs yourself, format the column as text first. Do not switch the column to a number format instead: Excel keeps only 15 digits of a number, longer IDs are changed. The preview warns about IDs in the form `1.23457E+10` and about placeholders, but it cannot recognise an ID that was rounded to 15 digits.
+**Excel and campaign IDs:** Excel can show a long ID as `1.23457E+10` and save it like that in a CSV. The digits are then lost, and different campaigns can get the same shortened ID. Upload the original export of the ad platform, or load it in Excel with **Data → From Text/CSV** and set the ID column to **Text**. If you enter IDs yourself, format the column as text first. Do not switch the column to a number format instead: Excel keeps only 15 digits of a number, longer IDs are changed. The preview warns about IDs in the form `1.23457E+10` and about placeholders, but it cannot recognise an ID that was rounded to 15 digits. Two campaigns can then have the same number, and the import takes the second one for a new name of the first. Check the list of renamed campaigns in the preview.
 
-**One ID and day, one file:** a later file with only some of the names of a campaign ID and day removes the other names of that day (see "Renamed campaigns").
+**Fill in the campaign ID:** only the number from the ad platform lets the import recognise a renamed campaign (see "Renamed campaigns").
 
 With a German `Datum` header, `1.234` means one thousand two hundred thirty-four. With an English `date` header it means 1.234. A decimal comma is accepted in both.
 
@@ -104,26 +105,48 @@ Rows without a counterpart stay visible as "Costs without a matching Matomo camp
 
 ## Renamed campaigns
 
-An import with a campaign ID replaces everything stored for the same website, day, platform and ID, also under an older campaign name. After a rename, the next run of the account script therefore stores the campaigns and days it sends under the name the ad platform reports then.
+An import replaces the record with the same website, day, platform, campaign ID and campaign name. It never deletes other costs silently. If a campaign has a new name, the import replaces the old one only if this is certain:
 
-- Without Marketing Campaigns Reporting, costs are matched by name only. If all costs in the selected period have moved to the new name, visits recorded under the old `utm_campaign` value no longer match and appear as a campaign without costs (a change of upper and lower case only does not matter). Matching by ID avoids this for visits that carry the ID, as long as the ID belongs to one platform and one currency.
-- If one import contains several names for the same ID and day, all of them are kept and added up in the campaign report, separately per currency. **Send them in one file or one API request: a later import with only some of these names removes the others.**
-- If an import contains rejected rows, it removes no old names, because a rejected row could be one of several names. A renamed campaign then counts twice. The result on the CSV page and `keptNames` in the API response tell you how many records are affected. Correct the rejected rows and import the complete file again, not only the corrected rows.
-- Placeholders such as `--`, `0`, `-1`, `n.a.` or `unknown`, spreadsheet errors such as `#REF!` or `#N/A`, and IDs shortened by a spreadsheet (`1.23457E+10`) are not treated as campaign IDs here, because several campaigns can share them. Such records replace only the same name and keep all others, and the report matches them by campaign name. Only the whole cell counts, so `NA-Winter` is a real ID. The CSV preview and the API response point them out.
-- A placeholder counts as an empty ID. If you replace `n.a.` with an empty cell and import the file again, the new records replace the old ones with the same name, day and platform (except for platform `other`).
-- Platform `other` and records without a campaign ID keep every name, because no reliable ID identifies the campaign there. After a rename, both names stay until you delete the old one (see below). The same applies to IDs with the character `�`, which Matomo databases without `utf8mb4` store instead of an emoji. If one import contains the same name with `�` twice for one ID and day, two names were probably shortened to one, and the old names of that day stay. Rename the campaigns or correct the file and import again.
+- The platform is not `other`, and the campaign ID is the number from the ad platform. Spaces and a leading apostrophe do not matter. For LinkedIn, `urn:li:sponsoredCampaign:512345678` is accepted too.
+- Exactly one other name is stored for this ID and day, and the import contains exactly one name for them, which is new.
+- No rejected row can belong to this campaign. A rejected row without a readable campaign number could belong to any campaign.
+
+The account scripts always send the number. After a rename, the next run therefore stores the days it sends under the name the ad platform reports then. The preview, the import result and the API response list the replaced records with their old name and cost.
+
+If you want to store an additional record under the ID of a campaign, for example a fee, import both rows in one file. Alone, the fee looks like a new name of the campaign and replaces it.
+
+Without Marketing Campaigns Reporting, costs are matched by name only. If all costs in the selected period have moved to the new name, visits recorded under the old `utm_campaign` value no longer match and appear as a campaign without costs (a change of upper and lower case only does not matter). Matching by ID avoids this for visits that carry the ID, as long as the ID belongs to one platform and one currency.
+
+### Costs that may count twice
+
+In all other cases the stored record stays and counts in addition to the new one. Costs that are visibly counted twice can be corrected, costs that disappear unnoticed cannot. The preview, the import result and the API response (`notices`) show the number of these records and up to five examples:
+
+| Notice | Stored record that stays | Right if | Counted twice if |
+| --- | --- | --- | --- |
+| `sameId` | same campaign ID and day, other name | it is an additional record, for example a fee | it is an old name |
+| `sameName` | same campaign name and day, other ID or none | the campaigns belong to different accounts | you only added, removed or corrected the ID |
+| `withoutId` | no campaign ID, other name than the new records without an ID | it is another campaign or account | you renamed a campaign |
+
+So if you import without campaign IDs and rename a campaign, both names are stored afterwards. The same applies to placeholders such as `--`, `0` or `n.a.`, spreadsheet errors such as `#REF!`, IDs shortened by a spreadsheet (`1.23457E+10`), your own text as ID and platform `other`. If several names of one ID and day are stored, the campaign report adds them up, separately per currency. `repeated` counts rows of one import with the same day, platform, ID and name: only the last one is stored.
+
+To remove costs that count twice:
+
+1. Note the platform and the affected days. Export these days **completely from all accounts** of this platform, with `other` from all ad networks. If you do not have the complete data, do not delete anything.
+2. On the management page, choose exactly these days under **Imported date ranges** and delete them, or call `CampaignCosts.deleteCosts` with `dateFrom` and `dateTo`. This removes **all** campaigns of the platform on these days, no matter which account or script they came from.
+3. Import the exports with the campaign ID column filled in. An account script only sends the last 30 completed days again: run it right after deleting, in every account.
+4. Compare the total per day with the ad platform.
+
+### Databases without `utf8mb4`
+
+Such Matomo databases cannot store emoji. Rows with an emoji in the campaign ID are rejected, because different IDs would become equal. In campaign names, `�` is stored instead, and names that only differ in the emoji stay separate records. Versions before 6.0.7 stored such names under another key: with the campaign number the next import replaces them once, without it both stay and are reported as `sameName`.
 
 ### Correct days counted twice by versions before 6.0.6
 
-Up to 6.0.5 the campaign name was part of the record's identity. After a rename, the days sent again were stored under both names and the report added both. You are affected if you renamed a campaign while an import kept sending its past days: with the account scripts, or with CSV files or API requests that contain the campaign ID.
+Up to 6.0.5 the days sent again after a rename were stored under both names, and the report added both. You are affected if you renamed a campaign while an import kept sending its past days: with the account scripts, or with CSV files or API requests that contain the campaign ID. Version 6.0.6 corrected the days it received again. Since 6.0.7 an import only reports them as `sameId`, because it cannot tell an old name from an additional record.
 
-After the update, the next run of the account script that ends without an error corrects every campaign and day it sends. It reads the previous 30 days; a day for which the platform no longer returns the campaign stays as it is. The update itself deletes nothing. Correct the remaining days yourself.
+**Without database access:** import the period since the rename again with campaign IDs and read the notices. To check a single day, call `CampaignCosts.getCosts` with `period=day`: a campaign ID that appears twice for the same platform is stored under two names.
 
-**Without database access:** start with step 2 and send the whole period since the rename again. You do not have to know the affected days, because every campaign and day sent again is corrected. The plugin has no page that lists doubled days, and the campaign report shows only their sum in one row. To check a single day, call `CampaignCosts.getCosts` with `period=day`: a campaign ID that appears twice for the same platform is stored under two names. Afterwards compare the costs in the report with the ad platform.
-
-**With database access** (for example phpMyAdmin): start with step 1.
-
-1. Find candidates. This query only reads. Replace `matomo_` if your Matomo uses another table prefix.
+**With database access** (for example phpMyAdmin): this query lists the candidates. It only reads. Replace `matomo_` if your Matomo uses another table prefix.
 
    ```sql
    SELECT idsite, `date`, platform, campaign_id,
@@ -140,42 +163,37 @@ After the update, the next run of the account script that ends without an error 
    ORDER BY idsite, `date`, platform, campaign_id;
    ```
 
-   Similar values in `lowest` and `highest` point to a rename. Two names can also be correct, for example if you imported two parts of one campaign on purpose. Compare the total with the ad platform. If `currencies` lists more than one, the amounts are empty: compare the single records. Rows with platform `other`, with a placeholder or shortened ID or with `�` in the ID cannot be corrected with step 2, see below.
-2. Import these days again with the same campaign IDs and platform. The new records replace all old names, nothing has to be deleted first. For Google Ads, replace the line with `WHERE` in a copy of the script by the following one with your dates, run the copy once and then delete it, because it contains the token:
+   Similar values in `lowest` and `highest` point to a rename. Two names can also be correct, for example a campaign and its fee. Compare the total with the ad platform. If `currencies` lists more than one, the amounts are empty: compare the single records. The query does not list records without an ID.
+
+Then correct the affected days as described under "Costs that may count twice". For Google Ads days that are older than 30 days, use a copy of the script after deleting: replace the line with `WHERE` by the following one with your dates, run the copy once and then delete it, because it contains the token:
 
    ```js
         "WHERE segments.date BETWEEN '2026-10-01' AND '2026-10-31'";
    ```
 
-   For Microsoft Advertising (Bing Ads) and other named platforms, upload a CSV of these days with the campaign ID column filled in.
-3. Run the query again, or check single days with `CampaignCosts.getCosts`.
-
-Step 2 does not work for platform `other`, for IDs with `�`, for placeholders and shortened IDs, and for records without a campaign ID. If you now send the real IDs for days you once imported without a usable ID, the old records stay and the costs count twice. The query does not list records without an ID. In all these cases, delete the old records first and import the days again:
-
-- Deleting removes **all** campaigns of the platform in the chosen range, with `other` those of all networks. First make sure you have the complete data of this range for every account and network.
-- The delete button on the management page removes the whole date range shown there. For single days use the API method `CampaignCosts.deleteCosts` with `dateFrom` and `dateTo`.
+For Microsoft Advertising (Bing Ads) and other platforms, upload a CSV of these days.
 
 ## Troubleshooting
 
 | Symptom | Cause and fix |
 | --- | --- |
 | Script stops: "Set MATOMO_URL (HTTPS installation directory), ID_SITE and TOKEN_AUTH." | One of the three values is missing or `MATOMO_URL` is not an HTTPS address. |
-| Script stops: "CampaignCosts did not accept the complete batch (HTTP ...)" | Read the response in the log: usually a wrong token, a user without Write access to `ID_SITE`, or a URL that does not point to the Matomo installation directory. Batches accepted before stay in Matomo; the next run replaces them. |
+| Script stops: "CampaignCosts did not accept the complete batch (HTTP ...)" | Read the reason in the log: usually a wrong token, a user without Write access to `ID_SITE`, or a URL that does not point to the Matomo installation directory. Batches accepted before stay in Matomo; the next run replaces them. |
 | Script stops although it ran before, the log shows "Unable to authenticate with the provided token. It is either invalid or expired." | The token has expired (by default after 180 days) or was deleted. Create a new token for the import user and replace `TOKEN_AUTH`. |
-| Script stops and the log shows an HTML page instead of a response from Matomo | A login page, HTTP password or IP allowlist sits in front of Matomo. Allow POST requests to `index.php` from the internet. |
+| Script stops, the log says "the response is no answer of the plugin" | A login page, a redirect, an HTTP password or an IP allowlist sits in front of Matomo, or `MATOMO_URL` is wrong. Allow POST requests to `index.php` from the internet. The script does not log the page itself, because it could contain the token. |
 | Microsoft script stops: "Stopped at a script limit" | The account has more campaigns than one run can read. This run sent nothing to Matomo. Split the account or use the CSV upload. |
 | ROAS and cost / revenue are empty | Cost currency differs from the website currency (the report shows a note), or no Matomo campaign matches the costs. If a matching campaign has no revenue, ROAS is 0 and only cost / revenue stays empty. |
 | Campaign appears twice (with and without costs) | Names differ between the ad platform and `utm_campaign`. Align the names or use campaign IDs (see Matching). |
 | Campaign appears as a number without costs | The ad URL puts the campaign ID into the name (`mtm_campaign={campaignid}`). Put the campaign name there, or use Marketing Campaigns Reporting with `mtm_cid` (see Matching). |
 | Campaign "(UTM parameter discarded)" without costs | Your Matomo discards campaign parameters of visits without consent (hybrid tracking with the CNIL exemption). These visits count without a campaign name. ROAS and CPA per campaign then only cover visits with consent. |
 | Row "Others" without costs | By default Matomo stores at most 1,000 campaigns per period, the rest goes into this summary row. It cannot be matched. |
-| Costs of a campaign are too high after renaming it | Versions before 6.0.6 counted the days sent again twice. Update, let the script run once and correct remaining days as described under "Renamed campaigns". |
+| The preview, the import result or the script log reports stored rows that may count twice, or costs are too high after a rename | See "Costs that may count twice". |
 | Costs are shifted by one day | The ad account and the Matomo website use different time zones. Use the same time zone in both. |
 | Numbers for today are missing | The scripts only send completed days. |
 
 ## HTTP API
 
-POST to `index.php?module=API&method=CampaignCosts.importCosts&format=json` with the form fields `idSite`, `token_auth` and `rows` (JSON array, up to 10,000 objects). Requests with `token_auth` or `rows` in the URL are refused, so the token does not end up in access logs. Send all names of one campaign ID and day in the same request, because a request replaces what is stored for that ID and day (exceptions: see "Renamed campaigns"). `warningCount` and `warnings` in the response list stored rows whose campaign ID is a placeholder or was shortened by a spreadsheet. `keptNames` is only above 0 if rows were rejected (see "Renamed campaigns").
+POST to `index.php?module=API&method=CampaignCosts.importCosts&format=json` with the form fields `idSite`, `token_auth` and `rows` (JSON array, up to 10,000 objects). Requests with `token_auth` or `rows` in the URL are refused, so the token does not end up in access logs. `warningCount` and `warnings` in the response list stored rows whose campaign ID does not identify a campaign. `notices` contains `renamed`, `sameId`, `sameName`, `withoutId` and `repeated`, each with `count` and up to five `examples` (see "Renamed campaigns"). An example has `date`, `platform`, `campaignId`, `campaignName`, `cost` and `currency` of the stored record and the same with the prefix `new` for the row of the request.
 
 ```json
 [{"date":"2026-11-30","platform":"google_ads","campaignId":"007","campaignName":"Winter","cost":40.50,"currency":"EUR","clicks":25,"impressions":1000}]
