@@ -8,6 +8,11 @@ final class Input
 {
     public const PLATFORMS = ['google_ads', 'microsoft_ads', 'meta', 'linkedin', 'tiktok', 'other'];
 
+    /** What people and tools write into an ID cell when there is no ID, in English and German. See idProblem(). */
+    private const PLACEHOLDERS = 'n[./ ]{0,2}[av]|n/d|k[./] ?a|nan|nil|null|none|undefined|unknown|unbekannt|empty|leer'
+        . '|tbd|true|false|wahr|falsch|error|fehler|not[ _](?:set|available)|nicht (?:gesetzt|verfügbar|vorhanden)'
+        . '|keine?(?: angabe| id)?|(?:no|ohne) id|loading|wird geladen|getting_data|daten_abrufen';
+
     public static function site($value): int
     {
         $id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -49,9 +54,10 @@ final class Input
     }
 
     /**
-     * Whether a campaign ID cannot identify one campaign: a placeholder such as "--", "0" or "n/a", or an ID
-     * that a spreadsheet shortened to scientific notation ("1,23457E+10"). Several campaigns can share such a
-     * value, so it must never replace anything stored under another name. An empty ID is no problem.
+     * Whether a campaign ID cannot identify one campaign: a placeholder such as "--", "0", "-1" or "n.a.", an
+     * error value of a spreadsheet ("#REF!", "#BEZUG!"), or an ID that a spreadsheet shortened to scientific
+     * notation ("1,23457E+10"). Several campaigns can share such a value, so it must never replace anything
+     * stored under another name. An empty ID is no problem. Only the whole ID counts, "NA-Winter" is a real one.
      *
      * @return string|null 'placeholder', 'shortened' or null
      */
@@ -60,11 +66,16 @@ final class Input
         if ($id === '') {
             return null;
         }
-        if (preg_match('~^\d+(?:[.,]\d+)?E\+?\d+$~iDu', $id) === 1) {
+        // Spreadsheets add non-breaking spaces, and an apostrophe marks a cell as text.
+        $id = preg_replace(['~[\p{Z}\p{Cf}]+~u', '~^[ \'"]+|[ \'"]+$~D'], [' ', ''], $id);
+        if (preg_match('~^\d+(?:[.,]\d+)?(?:E| ?E ?\+ ?)\d+$~iDu', $id) === 1) {
             return 'shortened';
         }
-        $words = 'n/?a|nv|nan|null|none|undefined|unknown|unbekannt|not set|keine?';
-        return preg_match("~^(?:[\\W_]*|0+(?:[.,]0+)?|[\\W_]*(?:$words)[\\W_]*)$~iDu", $id) === 1 ? 'placeholder' : null;
+        $empty = '[\W_0]*'; // only punctuation and zeros
+        $minusOne = '[-\x{2010}-\x{2015}\x{2212}] ?1(?:[.,]0+)?';
+        $spreadsheetError = '#[¡¿]?[\p{L}0/_ ]+[!?]';
+        $word = '[\W_]*(?:' . self::PLACEHOLDERS . ')[\W_]*';
+        return preg_match("~^(?:$empty|$minusOne|$spreadsheetError|$word)$~iDu", $id) === 1 ? 'placeholder' : null;
     }
 
     /**

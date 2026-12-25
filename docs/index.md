@@ -61,7 +61,7 @@ All eight columns are required (German or English headers; spaces, `_` and `-` i
 | --- | --- | --- |
 | date | Datum | `2026-11-30` or `30.11.2026` |
 | platform | Plattform | `google_ads`, `microsoft_ads`, `meta`, `linkedin`, `tiktok`, `other` |
-| campaign_id | Kampagnen-ID | `007` (may be empty, no placeholder such as `--` or `0`) |
+| campaign_id | Kampagnen-ID | `007` (may be empty, no placeholder such as `--`, `0` or `n.a.`) |
 | campaign_name | Kampagnenname | `Winter` |
 | cost | Kosten | `1.234,50` or `1234.50` |
 | currency | Währung | `EUR` |
@@ -109,7 +109,8 @@ An import with a campaign ID replaces everything stored for the same website, da
 - Without Marketing Campaigns Reporting, costs are matched by name only. If all costs in the selected period have moved to the new name, visits recorded under the old `utm_campaign` value no longer match and appear as a campaign without costs (a change of upper and lower case only does not matter). Matching by ID avoids this for visits that carry the ID, as long as the ID belongs to one platform and one currency.
 - If one import contains several names for the same ID and day, all of them are kept and added up in the campaign report, separately per currency. **Send them in one file or one API request: a later import with only some of these names removes the others.**
 - If an import contains rejected rows, it removes no old names, because a rejected row could be one of several names. A renamed campaign then counts twice. The result on the CSV page and `keptNames` in the API response tell you how many records are affected. Correct the rejected rows and import the complete file again, not only the corrected rows.
-- Placeholders such as `--`, `0` or `n/a` and IDs shortened by a spreadsheet (`1.23457E+10`) are not treated as campaign IDs here, because several campaigns can share them. Such records replace only the same name and keep all others, and the report matches them by campaign name. The CSV preview and the API response point them out.
+- Placeholders such as `--`, `0`, `-1`, `n.a.` or `unknown`, spreadsheet errors such as `#REF!` or `#N/A`, and IDs shortened by a spreadsheet (`1.23457E+10`) are not treated as campaign IDs here, because several campaigns can share them. Such records replace only the same name and keep all others, and the report matches them by campaign name. Only the whole cell counts, so `NA-Winter` is a real ID. The CSV preview and the API response point them out.
+- A placeholder counts as an empty ID. If you replace `n.a.` with an empty cell and import the file again, the new records replace the old ones with the same name, day and platform (except for platform `other`).
 - Platform `other` and records without a campaign ID keep every name, because no reliable ID identifies the campaign there. After a rename, both names stay until you delete the old one (see below). The same applies to IDs with the character `�`, which Matomo databases without `utf8mb4` store instead of an emoji. If one import contains the same name with `�` twice for one ID and day, two names were probably shortened to one, and the old names of that day stay. Rename the campaigns or correct the file and import again.
 
 ### Correct days counted twice by versions before 5.0.6

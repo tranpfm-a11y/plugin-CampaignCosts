@@ -11,7 +11,8 @@ final class CostStore
 {
     private const WARNINGS = [
         'placeholder' => 'campaignId: this is a placeholder, not an ID. The row was stored, but it replaced nothing '
-            . 'stored under other names. Send the real ID or leave it empty.',
+            . 'stored under other names. Send the real ID or leave it empty. Before you send real IDs for days that '
+            . 'are stored without them, delete these days, otherwise their costs count twice.',
         'shortened' => 'campaignId: a spreadsheet shortened this ID (scientific notation) and digits are lost. The row '
             . 'was stored, but it replaced nothing stored under other names. Format the ID column as text before the '
             . 'IDs are entered or loaded, or use the original export of the ad platform.',
@@ -114,7 +115,7 @@ final class CostStore
         foreach ($rows as $r) {
             $hash = sha1($r['campaignName']);
             $key = serialize([$r['date'], $r['platform'], $r['campaignId'], $hash]);
-            $group = self::campaignDay($r['date'], $r['platform'], $r['campaignId']);
+            $group = self::campaignDay($r);
             if (!isset($seen[$key])) {
                 ++$result['inserted'];
                 if (isset($renames['candidates'][$group])) {
@@ -133,57 +134,92 @@ final class CostStore
     }
 
     /**
-     * Whether the campaign ID alone identifies the campaign. "other" can hold several ad networks whose
-     * IDs may collide, and rows without a usable ID are only known by name, see Input. They keep every name.
+     * Key of all records that mean the same campaign on one day. A usable ID identifies it under every name.
+     * A placeholder says as little as an empty ID, so without an ID the name identifies it under every
+     * placeholder. Empty if only the exact record is certain: "other" can hold several ad networks whose IDs
+     * may collide, and shortened IDs or replaced characters (see Input) can stand for different campaigns.
      */
-    private static function identifiedById(array $row): bool
-    {
-        return $row['platform'] !== 'other' && Input::usableId($row['campaignId']);
-    }
-
-    private static function campaignDay(string $date, string $platform, string $id): string
+    private static function campaignDay(array $row): string
     {
         // None of the parts can contain a tab, see Input.
-        return "$date\t$platform\t$id";
+        $day = $row['date'] . "\t" . $row['platform'] . "\t";
+        if ($row['platform'] === 'other') {
+            return '';
+        }
+        if (Input::usableId($row['campaignId'])) {
+            return $day . $row['campaignId'];
+        }
+        return self::withoutId($row['campaignId']) && !str_contains($row['campaignName'], "\u{FFFD}")
+            ? $day . "\t" . sha1($row['campaignName']) : '';
+    }
+
+    private static function withoutId(string $id): bool
+    {
+        return $id === '' || Input::idProblem($id) === 'placeholder';
     }
 
     /**
-     * Ad platforms can report past days under a campaign's current name. Collects the names stored before
-     * this import for the campaigns and days in the batch. A name that this import sends itself, in this or
-     * another batch, is not an old name. Each campaign and day is read once, before its first row is written.
+     * Ad platforms can report past days under a campaign's current name, and a corrected file can have an empty
+     * ID instead of a placeholder. Collects the records stored before this import for the campaigns and days in
+     * the batch: other names of an ID, other placeholders of a name. A record that this import sends itself, in
+     * this or another batch, is not an old one. Each ID and day is read once, before its first row is written.
      */
     private function findOldNames(int $site, array $rows, array &$renames): void
     {
         $days = [];
+        $sameName = [];
         foreach ($rows as $r) {
-            if (self::identifiedById($r)) {
-                $day = self::campaignDay($r['date'], $r['platform'], $r['campaignId']);
-                if (!isset($renames['written'][$day])) {
-                    $days[$day] = [$r['date'], $r['platform'], $r['campaignId']];
+            $day = self::campaignDay($r);
+            if ($day === '') {
+                continue;
+            }
+            $hash = sha1($r['campaignName']);
+            if (self::withoutId($r['campaignId'])) {
+                $renames['written'][$day][$r['campaignId']] = true;
+                foreach ($renames['withoutId'] ??= $this->storedPlaceholders($site) as $id) {
+                    if ($id !== $r['campaignId']) {
+                        $sameName[] = [$r['date'], $r['platform'], $id, $hash];
+                    }
                 }
-                $hash = sha1($r['campaignName']);
-                // Two names that differ only in replaced characters end up as one record. Keep the old names then.
-                if (isset($renames['written'][$day][$hash]) && str_contains($r['campaignName'], "\u{FFFD}")) {
-                    $renames['unclear'][$day] = true;
-                }
-                $renames['written'][$day][$hash] = true;
+                continue;
+            }
+            if (!isset($renames['written'][$day])) {
+                $days[$day] = [$r['date'], $r['platform'], $r['campaignId']];
+            }
+            // Two names that differ only in replaced characters end up as one record. Keep the old names then.
+            if (isset($renames['written'][$day][$hash]) && str_contains($r['campaignName'], "\u{FFFD}")) {
+                $renames['unclear'][$day] = true;
+            }
+            $renames['written'][$day][$hash] = true;
+        }
+        if ($days) {
+            $keys = implode(',', array_fill(0, count($days), '(?,?,?)'));
+            $stored = Db::fetchAll("SELECT `date`, platform, campaign_id, name_hash FROM `$this->table`
+                WHERE idsite = ? AND (`date`,platform,campaign_id) IN ($keys)", array_merge([$site], ...array_values($days)));
+            foreach ($stored as $r) {
+                $record = [$r['date'], $r['platform'], $r['campaign_id'], $r['name_hash']];
+                $renames['candidates'][implode("\t", array_slice($record, 0, 3))][$r['name_hash']] = $record;
             }
         }
-        if (!$days) {
-            return;
-        }
-        $keys = implode(',', array_fill(0, count($days), '(?,?,?)'));
-        $stored = Db::fetchAll("SELECT `date`, platform, campaign_id, name_hash FROM `$this->table`
-            WHERE idsite = ? AND (`date`,platform,campaign_id) IN ($keys)", array_merge([$site], ...array_values($days)));
-        foreach ($stored as $r) {
-            $day = self::campaignDay($r['date'], $r['platform'], $r['campaign_id']);
-            if (!isset($renames['written'][$day][$r['name_hash']])) {
-                $renames['candidates'][$day][$r['name_hash']] = true;
+        foreach (array_chunk($sameName, 200) as $chunk) {
+            $keys = implode(',', array_fill(0, count($chunk), '(?,?,?,?)'));
+            $stored = Db::fetchAll("SELECT `date`, platform, campaign_id, name_hash FROM `$this->table`
+                WHERE idsite = ? AND (`date`,platform,campaign_id,name_hash) IN ($keys)", array_merge([$site], ...$chunk));
+            foreach ($stored as $r) {
+                $record = [$r['date'], $r['platform'], $r['campaign_id'], $r['name_hash']];
+                $renames['candidates']["$record[0]\t$record[1]\t\t$record[3]"][$r['campaign_id']] = $record;
             }
         }
     }
 
-    /** The stored names per campaign and day that no batch of this import contains. */
+    /** All values of this website that say "no ID", usually only the empty one. */
+    private function storedPlaceholders(int $site): array
+    {
+        $ids = Db::fetchAll("SELECT DISTINCT campaign_id FROM `$this->table` WHERE idsite = ?", [$site]);
+        return array_values(array_filter(array_column($ids, 'campaign_id'), [self::class, 'withoutId']));
+    }
+
+    /** The stored records per campaign and day that no batch of this import contains. */
     private static function oldNames(array $renames): array
     {
         $old = [];
@@ -197,12 +233,10 @@ final class CostStore
     private function removeOldNames(int $site, array $renames, array &$result): void
     {
         $old = [];
-        foreach (self::oldNames($renames) as $day => $hashes) {
-            foreach ($hashes as $hash => $_) {
-                $old[] = [...explode("\t", $day), (string) $hash];
-            }
+        foreach (self::oldNames($renames) as $day => $records) {
+            array_push($old, ...array_values($records));
             // A new name that takes the place of an old one is a replacement, not an additional record.
-            $moved = min(count($hashes), $renames['inserted'][$day] ?? 0);
+            $moved = min(count($records), $renames['inserted'][$day] ?? 0);
             $result['inserted'] -= $moved;
             $result['replaced'] += $moved;
         }
